@@ -543,3 +543,5 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 .pg-sod { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: 10px; }
 .pg-sod .chip { padding: 2px 10px; min-width: 0; }
 .pg-sod .ltr { min-width: 18px; text-align: center; font-weight: 700; }
+
+.pg-select { width: 100%; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
