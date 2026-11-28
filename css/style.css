@@ -537,3 +537,4 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 
 .pg-head .pg-modes[data-n="1"] { grid-template-columns: 1fr; }
 .pg-head .pg-modes[data-n="2"] { grid-template-columns: 1fr 1fr; }
+.pg-head .pg-modes[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
