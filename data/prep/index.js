@@ -3,5 +3,6 @@
 // same format as data/*.js. To add a track: create data/prep/<id>.js like amat.js, import it here, add it to
 // sw.js, and run the tests (tests/prep-cases.mjs checks the structure and every worked example).
 import amat from './amat.js';
+import iai from './iai.js';
 
-export const tracks = [amat];
+export const tracks = [amat, iai];

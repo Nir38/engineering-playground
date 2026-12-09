@@ -14,7 +14,7 @@ export function prepChecks(check, near, katex) {
   check('prep: at least one track', tracks.length >= 1);
   for (const t of tracks) {
     const o = t.overview;
-    check(`prep ${t.id}: header fields`, !!(t.id && t.company && t.role && t.title && t.icon && /^\d{4}-\d\d-\d\d$/.test(t.date)));
+    check(`prep ${t.id}: header fields`, !!(t.id && t.company && t.role && t.title && t.icon && (t.date === null || /^\d{4}-\d\d-\d\d$/.test(t.date))));
     check(`prep ${t.id}: overview parts`, !!(o && o.pitch && o.posting.length && o.facts.every((f) => f.length === 3 && f[2]) && o.selfIntro && o.stories.length && o.ask.length && o.checklist.length && o.plan.length && o.sources.length));
     check(`prep ${t.id}: study weights add up to 100%`, o.weights.reduce((a, w) => a + w[1], 0) === 100);
     const own = new Set(t.subtopics.map((s) => s.id));
@@ -46,6 +46,8 @@ export function prepChecks(check, near, katex) {
       for (const p of pure) { try { katex.renderToString(p, { throwOnError: true, displayMode: true }); } catch (e) { ok = false; bad = p + ' :: ' + e.message; break; } }
       for (const x of texts) { if (!ok) break; for (const m of segs(x)) { try { katex.renderToString(m, { throwOnError: true }); } catch (e) { ok = false; bad = m + ' :: ' + e.message; break; } } }
       check(`prep ${s.id}: all LaTeX renders`, ok, bad);
+      const lost = [...pure, ...texts.flatMap(segs)].find((x) => /[\t\n\r\f\v]/.test(x) || /(^|[^\\a-zA-Z])(cdot|frac|sqrt|sigma|tau|omega|lambda|theta|zeta|approx|times|text|Delta|pi)(?![a-zA-Z])/.test(x));
+      check(`prep ${s.id}: no lost backslashes`, !lost, JSON.stringify(lost || '').slice(0, 80));
     }
     check(`prep ${t.id}: right MCQ option is the longest in at most 35% (${longest}/${mcq})`, longest / mcq <= 0.35);
     check(`prep ${t.id}: no right option far longer than the distractors`, !tooLong.length, tooLong.join(', '));
@@ -88,4 +90,28 @@ export function prepChecks(check, near, katex) {
   check('am-control: P = 5 N/mm × 2 mm = 10 N', 5 * 2 === 10);
   check('prep: ζ = 0.7 gives about 5% overshoot (quoted in the control lesson)', near(overshootPct(0.7), 4.6, 0.01));
   check('prep: ts = 4/(ζωn) helper', near(settling2(0.5, 20), 0.4, 1e-12));
+
+  // ---------- worked examples in the IAI track ----------
+  check('ia-company: 7.38/6.11 = +21%, 4.88/7.38 = 66%', near(7.38 / 6.11 - 1, 0.21, 0.02) && near(4.88 / 7.38, 0.66, 0.005));
+  check('ia-products: 3 × 8 = 24 missiles, 8 × 3 min = 24 min', 3 * 8 === 24 && 8 * 3 === 24);
+  check('ia-process: 216/240 = 90%', near(216 / 240, 0.9, 1e-12));
+  check('ia-interfaces: 6 subsystems → 15 interfaces', (6 * 5) / 2 === 15);
+  check('ia-interfaces: 4 × ±0.1 → WC ±0.4, RSS ±0.2', near(4 * 0.1, 0.4, 1e-12) && near(Math.sqrt(4 * 0.01), 0.2, 1e-12));
+  {
+    const M = 3000 * 9.81 * 4, F = M / 1.2, A = F / 20e6, D = Math.sqrt((4 * A) / Math.PI);
+    check('ia-launcher: M = 117.7 kN·m, F = 98.1 kN, D = 79 mm', near(M / 1000, 117.7, 1e-3) && near(F / 1000, 98.1, 1e-3) && near(A, 4.9e-3, 2e-3) && near(D * 1000, 79, 3e-3), `${M} ${F} ${D}`);
+    const Fw = 0.5 * 1.225 * 30 ** 2 * 1.2 * 12, Mo = Fw * 6, Mr = 30000 * 9.81 * 2;
+    check('ia-launcher: wind 7.9 kN, 47.6 vs 588.6 kN·m, SF ≈ 12', near(Fw, 7938, 1e-3) && near(Mo / 1000, 47.6, 2e-3) && near(Mr / 1000, 588.6, 1e-3) && near(Mr / Mo, 12.4, 0.01), `${Fw} ${Mo} ${Mr}`);
+  }
+  {
+    const A = 2 * (6 * 2.4) * 2 + 2 * (2.4 * 2.4), Qc = 0.5 * A * 25, Q = Qc / 1000 + 6 + 1.5 + 0.4, P = Q / 2.5 + 6.5;
+    check('ia-shelter: A = 69.1 m², Qcond = 864 W, Q = 8.76 kW', near(A, 69.12, 1e-4) && near(Qc, 864, 1e-3) && near(Q, 8.76, 2e-3), `${A} ${Qc} ${Q}`);
+    check('ia-shelter: P = 10 kW, ×1.25 = 12.5 kW, /0.8 = 15.6 kVA', near(P, 10, 0.01) && near(12.5 / 0.8, 15.6, 3e-3), String(P));
+  }
+  check('ia-mech: 24,500 × 1.1 = 26,950; margin 1,050 kg', near(24500 * 1.1, 26950, 1e-12) && near(28000 - 26950, 1050, 1e-12));
+  check('ia-mech: k = 20·(2π·100)² = 7.9e6 N/m', near(20 * (2 * Math.PI * 100) ** 2, 7.9e6, 2e-3));
+  check('ia-mech: vortex 0.2·15/0.3 = 10 Hz', near((0.2 * 15) / 0.3, 10, 1e-12));
+  check('ia-env: A = 500/502 = 99.6%, R(24 h) = 0.953, RPN = 108', near(500 / 502, 0.996, 1e-3) && near(Math.exp(-24 / 500), 0.953, 1e-3) && 9 * 3 * 4 === 108);
+  check('ia-production: FPY = 0.98·0.95·0.99·0.96 = 88.5%', near(0.98 * 0.95 * 0.99 * 0.96, 0.885, 1e-3));
+  check('ia-risk: 4×5 = 20; 0.3 × 200k = 60k', 4 * 5 === 20 && near(0.3 * 200000, 60000, 1e-12));
 }

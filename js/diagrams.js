@@ -1679,6 +1679,40 @@ export function stepResponse(opts = {}) {
   return svg(320, 156, s, 'step response');
 }
 
+
+// systems-engineering V model: definition down the left, integration and verification up the right
+export function vModel() {
+  const L = [['צורך הלקוח', 'CONOPS'], ['דרישות מערכת', 'SRR'], ['ארכיטקטורה', 'PDR'], ['תכן מפורט', 'CDR']];
+  const R = [['קבלה ותיקוף', 'Validation'], ['בדיקות מערכת', 'TRR'], ['שילוב', 'Integration'], ['בדיקות רכיב', 'Unit']];
+  let s = '';
+  L.forEach(([n, sub], i) => { const x = 250 - i * 22, y = 24 + i * 34; s += `<rect x="${x - 34}" y="${y}" width="68" height="26" rx="5" class="d-section"/>` + t(x, y + 12, n, 'd-text') + t(x, y + 23, sub, 'd-text-accent'); });
+  R.forEach(([n, sub], i) => { const x = 70 + i * 22, y = 24 + i * 34; s += `<rect x="${x - 34}" y="${y}" width="68" height="26" rx="5" class="d-cold"/>` + t(x, y + 12, n, 'd-text') + t(x, y + 23, sub, 'd-text-accent'); });
+  s += `<rect x="126" y="160" width="68" height="24" rx="5" class="d-hot"/>` + t(160, 176, 'ייצור', 'd-text');
+  s += arrow(184, 150, 172, 158, 'd-muted', 'arrm') + arrow(148, 158, 136, 150, 'd-muted', 'arrm');
+  for (let i = 0; i < 4; i++) { const y = 37 + i * 34; s += line(250 - i * 22 - 36, y, 70 + i * 22 + 36, y, 'd-muted', 'stroke-dasharray="3 4"'); }
+  s += t(160, 12, 'כל שלב בצד ימין מאמת את השלב שמולו', 'd-text');
+  return svg(320, 192, s, 'V model');
+}
+
+// mobile launcher: truck, leveling jacks, erector cylinder raising the canister cradle about a pivot
+export function launcherErector() {
+  const px = 92, py = 104, ang = (-58 * Math.PI) / 180, Lc = 150, ex = px + Lc * Math.cos(ang), ey = py + Lc * Math.sin(ang);
+  let s = `<rect x="40" y="104" width="240" height="18" rx="3" class="d-section"/><rect x="236" y="74" width="46" height="34" rx="4" class="d-section"/>`;
+  s += [70, 110, 220, 255].map((x) => `<circle cx="${x}" cy="130" r="10" class="d-support"/>`).join('');
+  s += line(48, 122, 48, 146, 'd-line') + line(40, 146, 56, 146, 'd-line') + line(272, 122, 272, 146, 'd-line') + line(264, 146, 280, 146, 'd-line') + line(20, 148, 300, 148, 'd-muted');
+  // cradle with canisters
+  const w = 16, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
+  s += `<polygon points="${px},${py} ${ex.toFixed(1)},${ey.toFixed(1)} ${(ex + nx).toFixed(1)},${(ey + ny).toFixed(1)} ${(px + nx).toFixed(1)},${(py + ny).toFixed(1)}" class="d-cold"/>`;
+  s += `<circle cx="${px}" cy="${py}" r="4" class="d-load-fill"/>` + t(px - 10, py - 8, 'ציר', 'd-text', 'end');
+  // cylinder from the chassis to the cradle
+  const cx0 = 170, cy0 = 106, ax = px + 0.45 * Lc * Math.cos(ang) + nx, ay = py + 0.45 * Lc * Math.sin(ang) + ny;
+  s += `<line x1="${cx0}" y1="${cy0}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" class="d-shaft" stroke-width="6"/>` + t(196, 88, 'צילינדר הקמה', 'd-text-accent', 'start');
+  const gx = px + 0.5 * Lc * Math.cos(ang) + nx / 2, gy = py + 0.5 * Lc * Math.sin(ang) + ny / 2;
+  s += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="4" class="d-hot"/>` + arrow(gx, gy, gx, gy + 34, 'd-load') + t(gx - 8, gy + 4, 'mg', 'd-text-load', 'end');
+  s += t(ex - 4, ey - 6, 'מכלים', 'd-text', 'end') + t(46, 160, 'רגליות פילוס', 'd-text-accent', 'start') + t(160, 14, 'M = m·g·d·cosθ: הכי גדול בתחילת ההקמה', 'd-text');
+  return svg(320, 170, s, 'launcher erector');
+}
+
 // closed loop: setpoint → Σ → PID → actuator → plant → sensor back to Σ
 export function pidLoop(opts = {}) {
   const lab = opts.labels || ['יעד r', 'בקר PID', 'מפעיל', 'מערכת', 'חיישן'];
@@ -1784,7 +1818,7 @@ export const registry = {
   turning, milling, sheetBend, moldPart, amLayers, costCurves, cpkCurve, npiFlow, fishbone,
   massSpringDamper, freeResponse, resonanceCurve, transmissibilityCurve, unbalanceRotor, inertiaShapes, brakingGraph, psdPlot,
   barElements, meshRefine, convergencePlot, singularity, symmetryModel, modeShapes, dofCube, projectionSymbols, featureTree,
-  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse,
+  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector,
 };
 
 // content uses {fn:'beam', args:['ss-udl',{diagrams:true}]}

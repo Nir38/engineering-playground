@@ -89,7 +89,7 @@ export default {
           { tex: r`M_p=e^{-\zeta\pi/\sqrt{1-\zeta^2}}`, label: 'חריגה מרבית (סדר שני, בלי אפסים)' },
           { tex: r`t_p=\frac{\pi}{\omega_n\sqrt{1-\zeta^2}}`, label: 'זמן השיא' },
           { tex: r`t_s\approx\frac{4}{\zeta\omega_n}`, label: 'זמן התייצבות לפס 2%' },
-          { tex: r`t_r\approx\frac{1.8}{\omega_n}`, label: 'זמן עלייה 10%–90% (קירוב, $\zeta\approx0.5$)' },
+          { tex: r`t_r\approx\frac{1.8}{\omega_n}`, label: r`זמן עלייה 10%–90% (קירוב, $\zeta\approx0.5$)` },
         ],
         diagram: { fn: 'stepResponse', args: [{ zeta: 0.5 }] },
         example: {

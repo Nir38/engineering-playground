@@ -9,7 +9,7 @@ import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.j
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
 import { tracks } from '../data/prep/index.js';
 
-const APP_VERSION = '3.62.0';
+const APP_VERSION = '3.63.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
@@ -260,8 +260,8 @@ let prepState = {};
 try { const v = JSON.parse(localStorage.getItem(PKEY) || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) prepState = v; } catch (e) { /* ignore */ }
 const savePrep = () => { try { localStorage.setItem(PKEY, JSON.stringify(prepState)); } catch (e) { /* ignore */ } };
 const prepOf = (id) => { const p = prepState[id] || (prepState[id] = {}); p.plan = p.plan || {}; p.check = p.check || {}; return p; };
-function daysTo(date) { const d = new Date(`${date}T00:00:00`), now = new Date(); now.setHours(0, 0, 0, 0); return Math.round((d - now) / 86400000); }
-function whenText(t) { const n = daysTo(t.date); return n > 1 ? `עוד ${n} ימים` : n === 1 ? 'מחר' : n === 0 ? 'היום!' : n > -7 ? 'השבוע' : 'עבר'; }
+function daysTo(date) { if (!date) return null; const d = new Date(`${date}T00:00:00`), now = new Date(); now.setHours(0, 0, 0, 0); return Math.round((d - now) / 86400000); }
+function whenText(t) { const n = daysTo(t.date); if (n === null) return 'בהכנה'; return n > 1 ? `עוד ${n} ימים` : n === 1 ? 'מחר' : n === 0 ? 'היום!' : n > -7 ? 'השבוע' : 'עבר'; }
 function prepCards() {
   if (!PREP.length) return '';
   return `<div class="section-title">🎤 הכנה לראיונות</div>${PREP.map((d) => {
@@ -302,7 +302,7 @@ function prepTrack(tid) {
       <p class="small" style="margin-top:10px"><b>${esc(o.core)}</b></p>
       <h3 class="pg-h" style="margin-top:12px">משקל ההכנה</h3>${o.weights.map(([n, w]) => `<div class="row small" style="margin:6px 0"><span style="width:44%">${esc(n)}</span><div class="bar grow"><i style="width:${(100 * w) / Math.max(...o.weights.map((x) => x[1]))}%"></i></div><span class="muted" style="width:38px;text-align:end">${w}%</span></div>`).join('')}</div>
     <div class="card lesson-text"><h3>🙋 הצגה עצמית (דקה)</h3><p>${rich(o.selfIntro)}</p><p class="small muted">${rich(o.selfIntroNote)}</p></div>
-    <div class="card lesson-text"><h3>⭐ סיפורי STAR להכין</h3><ul>${o.stories.map(([a, b]) => `<li><b>${esc(a)}:</b> ${rich(b)}</li>`).join('')}</ul><a class="small" href="#/learn/${d.id}/am-behavior">לשאלות האישיות עם תשובות לדוגמה ‹</a></div>
+    <div class="card lesson-text"><h3>⭐ סיפורי STAR להכין</h3><ul>${o.stories.map(([a, b]) => `<li><b>${esc(a)}:</b> ${rich(b)}</li>`).join('')}</ul><a class="small" href="#/learn/${d.id}/${(d.subtopics.find((x) => x.id.endsWith('-behavior')) || d.subtopics[0]).id}">לשאלות האישיות עם תשובות לדוגמה ‹</a></div>
     <div class="card lesson-text"><h3>❓ שאלות לשאול אותם</h3><ul>${o.ask.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
     <div class="card"><h3>✅ צ'קליסט אחרון</h3>${o.checklist.map((x, i) => `<label class="check-row"><input type="checkbox" data-chk="${i}" ${ps.check[i] ? 'checked' : ''}><span class="grow">${esc(x)}</span></label>`).join('')}</div>
     <div class="card"><h3>🔗 לתרגל גם</h3><div class="chips">${o.related.domains.map(([id, n]) => `<a class="chip" href="#/learn/${id}">📖 ${esc(n)}</a>`).join('')}</div>
