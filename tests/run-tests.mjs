@@ -78,6 +78,8 @@ import { fbdChecks } from './fbd-cases.mjs';
 import { sceneChecks } from './scene-cases.mjs';
 import { hingeSpringChecks } from './beam-hinge-cases.mjs';
 import { thermalChecks } from './beam-thermal-cases.mjs';
+import { controlChecks } from './control-cases.mjs';
+import { prepChecks } from './prep-cases.mjs';
 import { srsChecks } from './srs-cases.mjs';
 import { fairnessChecks } from './fairness-cases.mjs';
 
@@ -710,6 +712,8 @@ fbdChecks(check, near);
 sceneChecks(check, near);
 hingeSpringChecks(check, near);
 thermalChecks(check, near);
+controlChecks(check, near);
+prepChecks(check, near, katex);
 srsChecks(check);
 fairnessChecks(check);
 

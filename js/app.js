@@ -7,12 +7,17 @@ import { renderPlayground } from './playground.js';
 import { loadSaved, makeSceneQuestion } from './scenes.js';
 import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.js';
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
+import { tracks } from '../data/prep/index.js';
 
-const APP_VERSION = '3.61.0';
+const APP_VERSION = '3.62.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
 READY.forEach((d) => d.subtopics.forEach((s) => (SUB[s.id] = { sub: s, domain: d })));
+// interview-prep tracks (data/prep): each one is a domain-like group of subtopics, kept out of the domain list
+const PREP = tracks.map((t) => ({ id: `prep-${t.id}`, title: t.title, en: t.en, icon: t.icon, summary: t.summary, subtopics: t.subtopics, track: t }));
+PREP.forEach((d) => d.subtopics.forEach((s) => (SUB[s.id] = { sub: s, domain: d })));
+const GROUPS = [...READY, ...PREP]; // everything that has lessons and questions
 // questions saved from the playground (js/scenes.js): one pseudo-subtopic
 SUB['pg-mine'] = { sub: { id: 'pg-mine', title: 'השאלות שלי (מגרש המשחקים)', questions: [], generators: [] }, domain: { id: 'play', title: 'מגרש המשחקים', icon: '🏗️' } };
 
@@ -106,6 +111,8 @@ const routes = [
   [/^#\/quiz\/run$/, quizRun, 'quiz'],
   [/^#\/progress$/, progressView, 'progress'],
   [/^#\/search$/, searchView, 'learn'],
+  [/^#\/prep$/, prepHome, 'prep'],
+  [/^#\/prep\/([\w-]+)$/, prepTrack, 'prep'],
   [/^#\/play$/, () => renderPlayground(view, { setTitle, toast, practice: () => startQuiz({ subs: ['pg-mine'], count: 10, mode: 'quiz', diff: 0 }) }), 'play'],
 ];
 function router() {
@@ -152,6 +159,7 @@ function home() {
     <button class="list-item" style="width:100%" id="trivia"><span class="emoji">⏱️</span><div class="grow" style="text-align:start"><b>טריוויה: 20 שניות לשאלה</b><div class="muted small">שאלות הבנה מהירות</div></div><span class="chev">‹</span></button>
     <button class="list-item ${mistakes ? '' : 'disabled'}" style="width:100%" id="mistakes" ${mistakes ? '' : 'disabled'}><span class="emoji">🔁</span><div class="grow" style="text-align:start"><b>חזרה מרווחת</b><div class="muted small">${mistakes ? `${mistakes} שאלות לחזרה היום${dueTotal() > mistakes ? ` (ועוד ${dueTotal() - mistakes} ממתינות)` : ''}` : 'אין שאלות לחזרה היום. כל תשובה נכונה דוחה את החזרה (1, 3, 7, 21, 60 ימים)'}</div></div><span class="chev">‹</span></button>
     ${Object.keys(state.marks).length ? `<button class="list-item" style="width:100%" id="marked"><span class="emoji">⭐</span><div class="grow" style="text-align:start"><b>שאלות שסימנתי</b><div class="muted small">${Object.keys(state.marks).length} שאלות</div></div><span class="chev">‹</span></button>` : ''}
+    ${prepCards()}
     <div class="section-title">תחומים</div>
     ${domainList()}
     <p class="muted small" style="text-align:center;margin-top:24px">גרסה ${APP_VERSION} · עובד גם בלי אינטרנט</p>`;
@@ -184,9 +192,10 @@ function domainList() {
 // ---------------- views: learn ----------------
 function learnHome() {
   setTitle('לימוד');
-  view.innerHTML = `${quizBanner()}<p class="muted">בחר תחום. כל תת-נושא כולל אינטואיציה, משוואות, שרטוט, דוגמה פתורה, השלכות מעשיות ומקורות.</p>${domainList()}`;
+  view.innerHTML = `${quizBanner()}<p class="muted">בחר תחום. כל תת-נושא כולל אינטואיציה, משוואות, שרטוט, דוגמה פתורה, השלכות מעשיות ומקורות.</p>${domainList()}${prepCards()}`;
 }
 function domainView(id) {
+  if (id.startsWith('prep-')) return (location.hash = `#/prep/${id.slice(5)}`);
   const d = READY.find((x) => x.id === id);
   if (!d) return (location.hash = '#/learn');
   setTitle(d.title);
@@ -214,14 +223,16 @@ function lessonView(did, sid) {
     <div class="card"><h2>${esc(s.title)}</h2><div class="muted small"><span class="en">${esc(s.en)}</span> · ${rich(d.title)}</div></div>
     <div class="card lesson-text"><h3>💡 האינטואיציה</h3><p>${rich(L.intuition)}</p>${diagramHtml(L.diagram)}</div>
     ${(L.visuals || []).length ? `<div class="card"><h3>👁️ המחשה</h3>${L.visuals.map((v) => `<figure class="visual">${diagramHtml(v.spec)}<figcaption>${rich(v.caption)}</figcaption></figure>`).join('')}</div>` : ''}
-    <div class="card"><h3>∑ המשוואות</h3><div class="eq-list">${L.equations.map((e) => `<div class="eq">${tex(e.tex)}<div class="label">${rich(e.label)}</div></div>`).join('')}</div></div>
+    ${L.equations.length ? `<div class="card"><h3>∑ המשוואות</h3><div class="eq-list">${L.equations.map((e) => `<div class="eq">${tex(e.tex)}<div class="label">${rich(e.label)}</div></div>`).join('')}</div></div>` : ''}
+    ${(L.terms || []).length ? `<div class="card"><h3>📘 מושגים</h3><table class="pg-table terms"><tbody>${L.terms.map(([a, b]) => `<tr><th>${rich(a)}</th><td>${rich(b)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${L.example ? `<div class="card"><h3>✍️ דוגמה פתורה</h3><p class="lesson-text">${rich(L.example.q)}</p>${diagramHtml(L.example.diagram)}
       <div class="steps" id="steps"></div>
       <div class="btn-row"><button class="btn" id="nextStep">הצעד הבא</button><button class="btn" id="allSteps">הצג הכל</button></div></div>` : ''}
     <div class="card lesson-text"><h3>🔧 השלכות מעשיות</h3><ul>${L.implications.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
+    ${L.tip ? `<div class="card prep-tip lesson-text"><h3>🎤 בראיון</h3><p>${rich(L.tip)}</p></div>` : ''}
     <div class="card"><h3>📚 מקורות</h3><ul class="sources">${L.sources.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
     <button class="btn primary block" id="practice">לתרגל את הנושא (${nQ} סוגי שאלות)</button>
-    <div class="btn-row">${neighborLinks(d, s)}</div>`;
+    <div class="btn-row">${neighborLinks(d, s)}</div>${d.track ? `<a class="btn block" style="margin-top:8px" href="#/prep/${d.track.id}">↩ למסך ההכנה: ${esc(d.track.company)}</a>` : ''}`;
   if (L.example) {
     let shown = 0;
     const stepsEl = $('#steps');
@@ -242,6 +253,71 @@ function neighborLinks(d, s) {
   return `${prev ? `<a class="btn" href="#/learn/${d.id}/${prev.id}">→ ${esc(prev.title)}</a>` : ''}${next ? `<a class="btn" href="#/learn/${d.id}/${next.id}">${esc(next.title)} ←</a>` : ''}`;
 }
 
+
+// ---------------- interview prep ----------------
+const PKEY = 'mh-prep-v1'; // { [trackId]: { plan: {i: true}, check: {i: true} } }
+let prepState = {};
+try { const v = JSON.parse(localStorage.getItem(PKEY) || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) prepState = v; } catch (e) { /* ignore */ }
+const savePrep = () => { try { localStorage.setItem(PKEY, JSON.stringify(prepState)); } catch (e) { /* ignore */ } };
+const prepOf = (id) => { const p = prepState[id] || (prepState[id] = {}); p.plan = p.plan || {}; p.check = p.check || {}; return p; };
+function daysTo(date) { const d = new Date(`${date}T00:00:00`), now = new Date(); now.setHours(0, 0, 0, 0); return Math.round((d - now) / 86400000); }
+function whenText(t) { const n = daysTo(t.date); return n > 1 ? `עוד ${n} ימים` : n === 1 ? 'מחר' : n === 0 ? 'היום!' : n > -7 ? 'השבוע' : 'עבר'; }
+function prepCards() {
+  if (!PREP.length) return '';
+  return `<div class="section-title">🎤 הכנה לראיונות</div>${PREP.map((d) => {
+    const t = d.track, seen = d.subtopics.filter((s) => state.seen[s.id]).length;
+    return `<a class="list-item prep-item" href="#/prep/${t.id}"><span class="emoji">${t.icon}</span><div class="grow"><b>${esc(t.company)}</b><div class="muted small"><span class="en">${esc(t.role)}</span> · ${esc(t.place)}</div>
+      <div class="bar" style="margin-top:6px"><i style="width:${(100 * seen) / d.subtopics.length}%"></i></div></div><span class="badge accent">${esc(whenText(t))}</span></a>`;
+  }).join('')}`;
+}
+function prepHome() {
+  setTitle('הכנה לראיונות');
+  view.innerHTML = `${quizBanner()}
+    <div class="card"><h2>🎤 הכנה לראיונות</h2><p class="muted small">לכל ראיון מסלול משלו: מה המשרה מבקשת, עובדות על החברה עם מקורות, נושאים לפי התחום עם שאלות, תוכנית לימוד, סיפורים אישיים ושאלות למראיינים. מסלולים חדשים מתווספים לפי תחום.</p></div>
+    ${prepCards()}
+    <div class="card"><h3>➕ מסלול חדש</h3><p class="small muted">יש ראיון חדש? שלח למנהל את מודעת המשרה וחומרי הכנה, והוא יוסיף מסלול עם הנושאים הרלוונטיים לתחום.</p></div>`;
+}
+function prepTrack(tid) {
+  const d = PREP.find((x) => x.track.id === tid);
+  if (!d) return (location.hash = '#/prep');
+  const t = d.track, o = t.overview, ps = prepOf(t.id);
+  setTitle(t.company);
+  const subById = Object.fromEntries(d.subtopics.map((s) => [s.id, s]));
+  const topicRow = (s, i) => { const st = subStats(s.id), p = pct(st.right, st.wrong);
+    return `<a class="list-item" href="#/learn/${d.id}/${s.id}"><span class="emoji" style="font-size:1rem;font-weight:700;color:var(--muted)">${i + 1}</span><div class="grow"><b>${esc(s.title)}</b><div class="en">${esc(s.en)}</div></div>
+      ${p === null ? (state.seen[s.id] ? '<span class="badge ok">נלמד</span>' : '') : `<span class="badge ${p >= 60 ? 'ok' : ''}">${p}%</span>`}<span class="chev">‹</span></a>`; };
+  const done = Object.values(ps.plan).filter(Boolean).length;
+  view.innerHTML = `${quizBanner()}
+    <div class="card hero"><div class="row"><span style="font-size:2rem">${t.icon}</span><div class="grow"><h2>${esc(t.company)}</h2><div class="muted"><span class="en" style="color:inherit">${esc(t.role)}</span> · ${esc(t.place)}</div></div></div>
+      <p class="muted" style="margin:10px 0 0">📅 ${esc(t.when)} · <b>${esc(whenText(t))}</b></p>
+      <div class="btn-row"><button class="btn primary" id="pvSim">🎤 סימולציית ראיון</button><button class="btn" id="pvAll">בוחן על הכל</button></div></div>
+    <div class="card lesson-text"><h3>🧭 בשורה אחת</h3><p>${rich(o.pitch)}</p></div>
+    <div class="card lesson-text"><h3>📋 מה המשרה מבקשת</h3><ul>${o.posting.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>
+      <p class="small muted" style="margin-bottom:6px">מילות מפתח: לכל אחת כדאי דוגמה מהניסיון שלך</p><div class="chips">${o.keywords.map((k) => `<span class="chip en" style="cursor:default">${esc(k)}</span>`).join('')}</div></div>
+    <div class="card"><h3>🏢 החברה במספרים</h3><table class="pg-table terms"><tbody>${o.facts.map(([a, b, src]) => `<tr><th>${rich(a)}</th><td>${rich(b)}<div class="muted small">${rich(src)}</div></td></tr>`).join('')}</tbody></table></div>
+    <div class="section-title">📚 נושאים (${d.subtopics.length})</div>
+    ${d.subtopics.map(topicRow).join('')}
+    <div class="card"><h3>🗓 תוכנית לימוד (${done}/${o.plan.length})</h3>
+      ${o.plan.map(([day, what, subs], i) => `<label class="check-row"><input type="checkbox" data-plan="${i}" ${ps.plan[i] ? 'checked' : ''}><span class="grow"><b>${esc(day)}:</b> ${esc(what)}<div class="small">${subs.map((x) => `<a href="#/learn/${d.id}/${x}">${esc(subById[x].title)}</a>`).join(' · ')}</div></span></label>`).join('')}
+      <p class="small" style="margin-top:10px"><b>${esc(o.core)}</b></p>
+      <h3 class="pg-h" style="margin-top:12px">משקל ההכנה</h3>${o.weights.map(([n, w]) => `<div class="row small" style="margin:6px 0"><span style="width:44%">${esc(n)}</span><div class="bar grow"><i style="width:${(100 * w) / Math.max(...o.weights.map((x) => x[1]))}%"></i></div><span class="muted" style="width:38px;text-align:end">${w}%</span></div>`).join('')}</div>
+    <div class="card lesson-text"><h3>🙋 הצגה עצמית (דקה)</h3><p>${rich(o.selfIntro)}</p><p class="small muted">${rich(o.selfIntroNote)}</p></div>
+    <div class="card lesson-text"><h3>⭐ סיפורי STAR להכין</h3><ul>${o.stories.map(([a, b]) => `<li><b>${esc(a)}:</b> ${rich(b)}</li>`).join('')}</ul><a class="small" href="#/learn/${d.id}/am-behavior">לשאלות האישיות עם תשובות לדוגמה ‹</a></div>
+    <div class="card lesson-text"><h3>❓ שאלות לשאול אותם</h3><ul>${o.ask.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
+    <div class="card"><h3>✅ צ'קליסט אחרון</h3>${o.checklist.map((x, i) => `<label class="check-row"><input type="checkbox" data-chk="${i}" ${ps.check[i] ? 'checked' : ''}><span class="grow">${esc(x)}</span></label>`).join('')}</div>
+    <div class="card"><h3>🔗 לתרגל גם</h3><div class="chips">${o.related.domains.map(([id, n]) => `<a class="chip" href="#/learn/${id}">📖 ${esc(n)}</a>`).join('')}</div>
+      <p class="small muted" style="margin:10px 0 6px">במגרש המשחקים:</p><div class="chips">${o.related.playground.map(([m, n]) => `<button class="chip" data-play="${m}">${esc(n)}</button>`).join('')}</div></div>
+    <div class="card"><h3>📚 מקורות</h3><ul class="sources">${o.sources.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>
+      <p class="small muted">מדריך לימודי להכנה לראיון, לא מפרט פנימי של החברה. עובדות שלא אומתו מחדש מסומנות.</p></div>`;
+  const subs = d.subtopics.map((s) => s.id);
+  $('#pvSim').onclick = () => startQuiz({ subs, count: 10, mode: 'interview', diff: 0 });
+  $('#pvAll').onclick = () => startQuiz({ subs, count: 20, mode: 'quiz', diff: 0 });
+  view.querySelectorAll('[data-plan]').forEach((cb) => (cb.onchange = () => { ps.plan[cb.dataset.plan] = cb.checked; savePrep(); prepTrack(tid); }));
+  view.querySelectorAll('[data-chk]').forEach((cb) => (cb.onchange = () => { ps.check[cb.dataset.chk] = cb.checked; savePrep(); }));
+  view.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('mh-pg-mode', b.dataset.play); } catch (e) { /* ignore */ } location.hash = '#/play'; }));
+  mathify();
+}
+
 // ---------------- search ----------------
 function searchView() {
   setTitle('חיפוש');
@@ -253,7 +329,7 @@ function searchView() {
     const hits = [];
     Object.values(SUB).forEach(({ sub: s, domain: d }) => {
       if (!s.lesson) return; // "my questions" from the playground has no lesson text
-      const blob = [s.title, s.en, s.lesson.intuition, ...s.lesson.implications, ...s.lesson.equations.map((e) => e.label + ' ' + e.tex), ...s.questions.map((x) => x.q)].join(' ').toLowerCase();
+      const blob = [s.title, s.en, s.lesson.intuition, ...s.lesson.implications, ...(s.lesson.terms || []).flat(), s.lesson.tip || '', ...s.lesson.equations.map((e) => e.label + ' ' + e.tex), ...s.questions.map((x) => x.q)].join(' ').toLowerCase();
       if (blob.includes(q)) hits.push(`<a class="list-item" href="#/learn/${d.id}/${s.id}"><span class="emoji">${d.icon}</span><div class="grow"><b>${esc(s.title)}</b><div class="en">${esc(s.en)}</div></div><span class="chev">‹</span></a>`);
     });
     $('#res').innerHTML = hits.length ? hits.join('') : '<p class="muted">לא נמצא במאגר. אפשר לבקש מהמנהל להוסיף את הנושא.</p>';
@@ -270,7 +346,7 @@ function quizBuilder() {
     <div class="card"><h3>סוג תרגול</h3><div class="chips" id="modes">${modes.map(([v, l]) => `<button class="chip" data-v="${v}" aria-pressed="${builder.mode === v}">${l}</button>`).join('')}</div>
       <p class="muted small" id="modeHelp" style="margin:8px 0 0"></p></div>
     <div class="card"><div class="row"><h3 class="grow">נושאים</h3><button class="link-btn" id="selAll">בחר הכל</button></div>
-      ${READY.map((d) => `<details class="domain-pick" open><summary>${d.icon} ${esc(d.title)}</summary>
+      ${GROUPS.map((d) => `<details class="domain-pick" ${d.track ? '' : 'open'}><summary>${d.icon} ${d.track ? `הכנה לראיון: ${esc(d.title)}` : esc(d.title)}</summary>
         ${d.subtopics.map((s) => `<label class="check-row"><input type="checkbox" value="${s.id}" ${builder.subs.has(s.id) ? 'checked' : ''}><span class="grow">${esc(s.title)}</span>${pctBadge(s.id)}</label>`).join('')}</details>`).join('')}
       ${loadSaved().length ? `<details class="domain-pick" open><summary>🏗️ מגרש המשחקים</summary><label class="check-row"><input type="checkbox" value="pg-mine" ${builder.subs.has('pg-mine') ? 'checked' : ''}><span class="grow">השאלות שלי (${loadSaved().length})</span>${pctBadge('pg-mine')}</label></details>` : ''}
       ${DOMAINS.filter((d) => d.soon).length ? `<p class="muted small">עוד ${DOMAINS.filter((d) => d.soon).length} תחומים יתווספו בהמשך.</p>` : ''}</div>
@@ -541,7 +617,7 @@ function reportSheet(q) {
 // ---------------- progress ----------------
 function progressView() {
   setTitle('התקדמות');
-  const rows = READY.map((d) => `<div class="card"><h3>${d.icon} ${esc(d.title)}</h3>${d.subtopics.map((s) => {
+  const rows = GROUPS.map((d) => `<div class="card"><h3>${d.icon} ${d.track ? `הכנה לראיון: ${esc(d.title)}` : esc(d.title)}</h3>${d.subtopics.map((s) => {
     const st = subStats(s.id); const p = pct(st.right, st.wrong);
     return `<div style="margin:10px 0"><div class="row small"><span class="grow">${esc(s.title)}</span><span class="muted">${p === null ? 'לא תורגל' : `${p}% · ${st.right + st.wrong} שאלות`}</span></div>
       <div class="bar ${p === null ? '' : p >= 60 ? 'good' : 'bad'}"><i style="width:${p || 0}%"></i></div></div>`;
@@ -561,7 +637,7 @@ function progressView() {
   $('#copyRep').onclick = () => copy('דיווחי טעויות ממגרש הנדסה:\n' + state.reports.map((r, i) => `${i + 1}. [${r.id} · ${r.sub}] ${r.q}\n   תשובה באפליקציה: ${r.answer}\n   הערה: ${r.note || '(אין)'}`).join('\n'), 'הועתק. הדבק בשיחה עם המנהל.');
   $('#clearRep').onclick = () => { if (confirm('למחוק את כל הדיווחים?')) { state.reports = []; save(); progressView(); } };
   // backup as a file: progress plus the playground scenes and saved questions
-  const BACKUP_KEYS = ['mh-pg-saved-v1', 'mh-pg-v1', 'mh-pg-pul-v1', 'mh-pg-truss-v1', 'mh-pg-fluid-v1', 'mh-pg-vib-v1', 'mh-pg-fbd-v1', 'mh-pg-air-v1', 'mh-pg-tunnel-v1', 'mh-pg-mohr-v1', 'mh-pg-tol-v1', 'mh-pg-fat-v1', 'mh-pg-buck-v1', 'mh-pg-moody-v1', 'mh-pg-hunt-v1', 'mh-pg-kt-v1', 'mh-pg-bolt-v1', 'mh-pg-gears-v1', 'mh-pg-springs-v1', 'mh-pg-shaft-v1', 'mh-pg-fec-v1', 'mh-pg-tensile-v1', 'mh-pg-hard-v1', 'mh-pg-gdt-v1', 'mh-pg-bearing-v1', 'mh-pg-vessel-v1', 'mh-pg-heat-v1', 'mh-pg-weld-v1', 'mh-pg-fea-v1', 'mh-pg-pressfit-v1', 'mh-pg-spc-v1', 'mh-pg-fourbar-v1', 'mh-pg-fmea-v1', 'mh-pg-expand-v1', 'mh-pg-galv-v1', 'mh-pg-gauge-v1', 'mh-pg-cam-v1', 'mh-pg-cool-v1', 'mh-pg-hx-v1', 'mh-pg-hertz-v1', 'mh-pg-belt-v1', 'mh-pg-clutch-v1', 'mh-pg-brayton-v1', 'mh-pg-twist-v1', 'mh-pg-curved-v1', 'mh-pg-fly-v1', 'mh-pg-secant-v1', 'mh-pg-otto-v1', 'mh-pg-screw-v1', 'mh-pg-impact-v1', 'mh-pg-snapfit-v1', 'mh-pg-key-v1', 'mh-pg-whirl-v1', 'mh-pg-sheet-v1', 'mh-pg-molding-v1', 'mh-pg-glue-v1', 'mh-pg-hcyl-v1', 'mh-pg-clevis-v1', 'mh-pg-bgroup-v1', 'mh-pg-crack-v1', 'mh-pg-inertia-v1', 'mh-pg-plate-v1', 'mh-pg-modes-v1', 'mh-pg-dew-v1', 'mh-pg-circ-v1', 'mh-pg-ac-v1', 'mh-pg-trans-v1', 'mh-pg-xfmr-v1', 'mh-pg-3ph-v1', 'mh-pg-home-v1', 'mh-pg-wiring-v1', 'mh-pg-faults-v1', 'mh-pg-motors-v1', 'mh-pg-pump-v1', 'mh-pg-appl-v1'];
+  const BACKUP_KEYS = ['mh-pg-saved-v1', 'mh-pg-v1', 'mh-pg-pul-v1', 'mh-pg-truss-v1', 'mh-pg-fluid-v1', 'mh-pg-vib-v1', 'mh-pg-fbd-v1', 'mh-pg-air-v1', 'mh-pg-tunnel-v1', 'mh-pg-mohr-v1', 'mh-pg-tol-v1', 'mh-pg-fat-v1', 'mh-pg-buck-v1', 'mh-pg-moody-v1', 'mh-pg-hunt-v1', 'mh-pg-kt-v1', 'mh-pg-bolt-v1', 'mh-pg-gears-v1', 'mh-pg-springs-v1', 'mh-pg-shaft-v1', 'mh-pg-fec-v1', 'mh-pg-tensile-v1', 'mh-pg-hard-v1', 'mh-pg-gdt-v1', 'mh-pg-bearing-v1', 'mh-pg-vessel-v1', 'mh-pg-heat-v1', 'mh-pg-weld-v1', 'mh-pg-fea-v1', 'mh-pg-pressfit-v1', 'mh-pg-spc-v1', 'mh-pg-fourbar-v1', 'mh-pg-fmea-v1', 'mh-pg-expand-v1', 'mh-pg-galv-v1', 'mh-pg-gauge-v1', 'mh-pg-cam-v1', 'mh-pg-cool-v1', 'mh-pg-hx-v1', 'mh-pg-hertz-v1', 'mh-pg-belt-v1', 'mh-pg-clutch-v1', 'mh-pg-brayton-v1', 'mh-pg-twist-v1', 'mh-pg-curved-v1', 'mh-pg-fly-v1', 'mh-pg-secant-v1', 'mh-pg-otto-v1', 'mh-pg-screw-v1', 'mh-pg-impact-v1', 'mh-pg-snapfit-v1', 'mh-pg-key-v1', 'mh-pg-whirl-v1', 'mh-pg-sheet-v1', 'mh-pg-molding-v1', 'mh-pg-glue-v1', 'mh-pg-hcyl-v1', 'mh-pg-clevis-v1', 'mh-pg-bgroup-v1', 'mh-pg-crack-v1', 'mh-pg-inertia-v1', 'mh-pg-plate-v1', 'mh-pg-modes-v1', 'mh-pg-dew-v1', 'mh-pg-circ-v1', 'mh-pg-ac-v1', 'mh-pg-trans-v1', 'mh-pg-xfmr-v1', 'mh-pg-3ph-v1', 'mh-pg-home-v1', 'mh-pg-wiring-v1', 'mh-pg-faults-v1', 'mh-pg-motors-v1', 'mh-pg-pump-v1', 'mh-pg-appl-v1', 'mh-pg-pid-v1', 'mh-prep-v1'];
   $('#exp').onclick = () => {
     const extra = {}; BACKUP_KEYS.forEach((k) => { try { const v = localStorage.getItem(k); if (v) extra[k] = v; } catch (e) { /* ignore */ } });
     const blob = new Blob([JSON.stringify({ app: 'mgrash-handasa', v: APP_VERSION, date: new Date().toISOString(), state, extra })], { type: 'application/json' });

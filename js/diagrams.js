@@ -1656,6 +1656,120 @@ export function featureTree() {
   return svg(320, 176, s, 'feature tree');
 }
 
+
+// =====================================================================
+// CONTROL & SEMICONDUCTOR TOOLS (control lessons, interview prep)
+// =====================================================================
+
+// second-order step response with the specs marked: overshoot, rise time, settling band
+export function stepResponse(opts = {}) {
+  const z = opts.zeta ?? 0.5, x0 = 34, y0 = 130, W = 270, A = 80, T = 12, wd = Math.sqrt(1 - z * z), phi = Math.acos(z);
+  const y = (tt) => 1 - (Math.exp(-z * tt) / wd) * Math.sin(wd * tt + phi);
+  const X = (tt) => x0 + (tt / T) * W, Y = (v) => y0 - A * v;
+  let p = ''; for (let i = 0; i <= 240; i++) { const tt = (i / 240) * T; p += `${i ? 'L' : 'M'}${X(tt).toFixed(1)},${Y(y(tt)).toFixed(1)} `; }
+  let s = line(x0, y0, x0 + W, y0, 'd-line') + line(x0, y0, x0, 20, 'd-line');
+  s += `<rect x="${x0}" y="${Y(1.02)}" width="${W}" height="${A * 0.04}" class="d-cold" opacity=".6"/>` + line(x0, Y(1), x0 + W, Y(1), 'd-muted', 'stroke-dasharray="4 3"');
+  s += `<path d="${p}" class="d-curve" fill="none"/>`;
+  const tp = Math.PI / wd, Mp = Math.exp(-z * Math.PI / wd);
+  s += line(X(tp), Y(1), X(tp), Y(1 + Mp), 'd-load') + t(X(tp) + 4, Y(1 + Mp) - 4, `חריגה ${Math.round(100 * Mp)}%`, 'd-text-load', 'start');
+  let t10 = 0, t90 = 0; for (let i = 0; i <= 2000; i++) { const tt = (i / 2000) * T; if (!t10 && y(tt) >= 0.1) t10 = tt; if (!t90 && y(tt) >= 0.9) { t90 = tt; break; } }
+  s += line(X(t10), y0 + 6, X(t90), y0 + 6, 'd-accent') + t((X(t10) + X(t90)) / 2, y0 + 18, 'זמן עלייה', 'd-text-accent');
+  const ts = 4 / z; if (ts < T) s += line(X(ts), Y(1.02) - 6, X(ts), y0, 'd-muted', 'stroke-dasharray="2 3"') + t(X(ts), y0 + 18, 'התייצבות ±2%', 'd-text');
+  s += t(x0 - 4, Y(1) + 4, 'r', 'd-text-accent', 'end') + t(x0 + W, y0 + 18, 'זמן', 'd-text', 'end') + t(200, 16, `ζ = ${z}`, 'd-text');
+  return svg(320, 156, s, 'step response');
+}
+
+// closed loop: setpoint → Σ → PID → actuator → plant → sensor back to Σ
+export function pidLoop(opts = {}) {
+  const lab = opts.labels || ['יעד r', 'בקר PID', 'מפעיל', 'מערכת', 'חיישן'];
+  const box = (x, w, n, cls = 'd-section') => `<rect x="${x}" y="44" width="${w}" height="30" rx="6" class="${cls}"/>` + t(x + w / 2, 63, n, 'd-text');
+  let s = t(20, 40, lab[0], 'd-text-accent') + arrow(6, 59, 42, 59, 'd-muted', 'arrm');
+  s += `<circle cx="50" cy="59" r="8" class="d-section"/>` + t(50, 63, 'Σ') + t(57, 80, '−', 'd-text-load');
+  s += arrow(58, 59, 76, 59, 'd-muted', 'arrm') + t(67, 52, 'e', 'd-text-accent');
+  s += box(78, 62, lab[1], 'd-cold') + arrow(140, 59, 156, 59, 'd-muted', 'arrm') + t(148, 52, 'u', 'd-text-accent');
+  s += box(158, 50, lab[2]) + arrow(208, 59, 222, 59, 'd-muted', 'arrm') + box(224, 56, lab[3]) + arrow(280, 59, 312, 59, 'd-muted', 'arrm') + t(300, 52, 'y', 'd-text-accent');
+  s += line(296, 59, 296, 108, 'd-muted') + line(296, 108, 50, 108, 'd-muted') + arrow(50, 108, 50, 69, 'd-muted', 'arrm');
+  s += `<rect x="150" y="96" width="64" height="24" rx="5" class="d-section"/>` + t(182, 112, lab[4], 'd-text');
+  s += t(opts.dist ? 120 : 160, 18, 'e = r − y: הבקר פועל לפי השגיאה', 'd-text');
+  if (opts.dist) s += arrow(252, 22, 252, 42, 'd-load') + t(252, 18, 'הפרעה', 'd-text-load');
+  return svg(320, 128, s, 'closed control loop');
+}
+
+// SEM column: gun, condenser, aperture, scan coils, objective, sample, detectors, vacuum
+export function semColumn() {
+  const lens = (y, n) => `<rect x="118" y="${y}" width="22" height="16" rx="3" class="d-section"/><rect x="180" y="${y}" width="22" height="16" rx="3" class="d-section"/>` + t(222, y + 12, n, 'd-text', 'start');
+  let s = `<rect x="140" y="10" width="40" height="22" rx="4" class="d-hot"/>` + t(222, 25, 'מקור: CFE / Schottky', 'd-text', 'start');
+  s += line(126, 40, 194, 40, 'd-line') + t(222, 44, 'אנודה: האצה (kV)', 'd-text', 'start');
+  s += `<path d="M160,32 L150,60 L160,88 L156,118 L160,148 L158,176 L160,196" class="d-load" fill="none"/>`;
+  s += lens(52, 'עדשת קונדנסור');
+  s += line(126, 88, 154, 88, 'd-line') + line(166, 88, 194, 88, 'd-line') + t(222, 92, 'מפתח (aperture)', 'd-text', 'start');
+  s += `<rect x="128" y="104" width="12" height="20" class="d-cold"/><rect x="180" y="104" width="12" height="20" class="d-cold"/>` + t(222, 118, 'סלילי סריקה X/Y', 'd-text', 'start');
+  s += lens(140, 'אובייקטיבית: מיקוד');
+  s += `<rect x="110" y="198" width="100" height="8" class="d-beam"/>` + t(222, 206, 'פרוסה על במת XY', 'd-text', 'start');
+  s += `<rect x="70" y="160" width="22" height="16" rx="3" class="d-section"/>` + t(60, 172, 'גלאי SE', 'd-text-accent', 'end') + `<path d="M150,196 Q120,186 92,172" class="d-muted" fill="none" stroke-dasharray="3 3"/>`;
+  s += `<rect x="148" y="180" width="24" height="5" class="d-section"/>` + t(60, 190, 'גלאי BSE', 'd-text-accent', 'end') + line(62, 187, 146, 183, 'd-muted', 'stroke-dasharray="2 3"');
+  s += `<rect x="100" y="4" width="120" height="208" rx="10" fill="none" class="d-muted" stroke-dasharray="5 4"/>` + t(60, 30, 'ואקום גבוה', 'd-text-load', 'end');
+  return svg(340, 220, s, 'SEM column');
+}
+
+// vacuum chain: load lock and main chamber, valves, gauge, turbo backed by a scroll pump
+export function vacuumChain() {
+  let s = `<rect x="200" y="20" width="100" height="70" rx="8" class="d-cold"/>` + t(250, 50, 'תא ראשי') + t(250, 68, '10⁻⁶ mbar ומטה', 'd-text-accent');
+  s += `<rect x="40" y="30" width="80" height="50" rx="8" class="d-section"/>` + t(80, 52, 'Load lock') + t(80, 68, 'תא מעבר', 'd-text-accent');
+  s += `<rect x="146" y="40" width="28" height="30" class="d-hot"/>` + t(160, 32, 'שסתום', 'd-text') + line(120, 55, 146, 55, 'd-line') + line(174, 55, 200, 55, 'd-line');
+  s += `<circle cx="290" cy="12" r="8" class="d-section"/>` + t(290, 15, 'P', 'd-text') + t(270, 12, 'מד לחץ', 'd-text', 'end');
+  s += line(250, 90, 250, 112, 'd-line') + `<rect x="226" y="112" width="48" height="32" rx="5" class="d-section"/>` + t(250, 132, 'Turbo');
+  s += line(250, 144, 250, 160, 'd-line') + line(250, 160, 150, 160, 'd-line') + `<rect x="100" y="146" width="50" height="28" rx="5" class="d-section"/>` + t(125, 164, 'Scroll');
+  s += arrow(100, 160, 70, 160, 'd-muted', 'arrm') + t(46, 164, 'פליטה', 'd-text-accent');
+  s += line(80, 80, 80, 120, 'd-line') + line(80, 120, 125, 120, 'd-line') + line(125, 120, 125, 146, 'd-line') + t(40, 112, 'שאיבה ראשונית', 'd-text-accent', 'start');
+  s += t(160, 192, 'הטורבו צריך משאבת גיבוי: הוא לא פולט ישירות לאטמוספרה', 'd-text');
+  return svg(320, 200, s, 'vacuum system');
+}
+
+// bright field vs dark field: where the detector sits relative to the specular reflection
+export function brightDark() {
+  const side = (x0, title, dark) => {
+    let s = t(x0 + 70, 16, title, 'd-text-accent') + `<rect x="${x0 + 10}" y="120" width="120" height="8" class="d-beam"/>`;
+    s += `<circle cx="${x0 + 70}" cy="117" r="4" class="d-hot"/>`;
+    if (!dark) {
+      s += arrow(x0 + 30, 34, x0 + 68, 112, 'd-load') + line(x0 + 72, 112, x0 + 110, 34, 'd-load', 'stroke-dasharray="4 3"') + `<rect x="${x0 + 98}" y="22" width="26" height="14" rx="3" class="d-section"/>` + t(x0 + 111, 50, 'גלאי', 'd-text');
+    } else {
+      s += arrow(x0 + 20, 70, x0 + 66, 114, 'd-load') + line(x0 + 74, 114, x0 + 120, 70, 'd-muted', 'stroke-dasharray="4 3"');
+      s += `<rect x="${x0 + 58}" y="22" width="26" height="14" rx="3" class="d-section"/>` + t(x0 + 71, 50, 'גלאי', 'd-text');
+      s += line(x0 + 70, 112, x0 + 70, 38, 'd-curve', 'stroke-dasharray="2 2"') + t(x0 + 70, 146, 'רק אור שהתפזר מהחלקיק', 'd-text');
+    }
+    if (!dark) s += t(x0 + 70, 146, 'ההחזרה הישירה מגיעה לגלאי', 'd-text');
+    return s;
+  };
+  return svg(320, 156, side(170, 'Bright field', false) + side(10, 'Dark field', true), 'bright field and dark field');
+}
+
+// Michelson interferometer: one fringe per λ/2 of mirror motion
+export function michelson() {
+  let s = `<rect x="10" y="64" width="40" height="22" rx="4" class="d-hot"/>` + t(30, 100, 'לייזר', 'd-text');
+  s += line(50, 75, 150, 75, 'd-load') + `<line x1="138" y1="63" x2="162" y2="87" class="d-line" stroke-width="3"/>` + t(150, 104, 'מפצל', 'd-text');
+  s += line(150, 75, 250, 75, 'd-load') + `<rect x="252" y="60" width="8" height="30" class="d-section"/>` + t(256, 52, 'מראה נעה (על הבמה)', 'd-text') + arrow(266, 75, 300, 75, 'd-muted', 'arrm') + t(290, 96, 'Δx', 'd-text-accent');
+  s += line(150, 75, 150, 20, 'd-load') + `<rect x="135" y="12" width="30" height="8" class="d-section"/>` + t(196, 18, 'מראה קבועה', 'd-text', 'start');
+  s += line(150, 75, 150, 128, 'd-load') + `<rect x="136" y="128" width="28" height="12" rx="3" class="d-cold"/>` + t(196, 138, 'גלאי: סופר פסים', 'd-text', 'start');
+  s += t(160, 160, 'כל פס = תזוזה של λ/2', 'd-text-accent');
+  return svg(320, 168, s, 'Michelson interferometer');
+}
+
+// troubleshooting loop used in integration
+export function troubleshootFlow() {
+  const st = ['הגדרה', 'שחזור', 'נתונים', 'השערות', 'בידוד', 'שורש', 'תיקון', 'אימות'];
+  let s = '';
+  st.forEach((n, i) => {
+    const row = i < 4 ? 0 : 1, k = row ? 7 - i : i, x = 272 - k * 74, y = row ? 104 : 34;
+    s += `<rect x="${x - 30}" y="${y}" width="60" height="30" rx="6" class="${i === 5 ? 'd-hot' : i === 7 ? 'd-cold' : 'd-section'}"/>` + t(x, y + 19, n, 'd-text');
+    if (i < 3) s += arrow(x - 30, y + 15, x - 42, y + 15, 'd-muted', 'arrm');
+    if (i >= 4 && i < 7) s += arrow(x + 30, y + 15, x + 42, y + 15, 'd-muted', 'arrm');
+  });
+  s += arrow(50, 64, 50, 102, 'd-muted', 'arrm') + t(160, 20, 'שינוי אחד בכל פעם, ותיעוד של כל צעד', 'd-text');
+  s += `<path d="M272,104 Q300,84 272,66" class="d-muted" fill="none" stroke-dasharray="3 3"/>` + t(160, 156, 'אם האימות נכשל: חוזרים להשערות', 'd-text-load');
+  return svg(320, 164, s, 'troubleshooting flow');
+}
+
 export const registry = {
   beam, axialBar, shaft, section, stressStrain, stressElement, mohrCircle, columns, plateHole, snCurve, goodman, constrainedBar,
   tank, hydraulicPress, floating, pipeContraction, torricelliTank, pitot, velocityProfiles, moody, pumpCurve, dragCar, jetPlate,
@@ -1670,6 +1784,7 @@ export const registry = {
   turning, milling, sheetBend, moldPart, amLayers, costCurves, cpkCurve, npiFlow, fishbone,
   massSpringDamper, freeResponse, resonanceCurve, transmissibilityCurve, unbalanceRotor, inertiaShapes, brakingGraph, psdPlot,
   barElements, meshRefine, convergencePlot, singularity, symmetryModel, modeShapes, dofCube, projectionSymbols, featureTree,
+  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse,
 };
 
 // content uses {fn:'beam', args:['ss-udl',{diagrams:true}]}

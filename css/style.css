@@ -545,3 +545,11 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 .pg-sod .ltr { min-width: 18px; text-align: center; font-weight: 700; }
 
 .pg-select { width: 100%; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
+
+/* ---------- interview prep ---------- */
+.pg-table.terms th { width: 34%; color: var(--text); font-weight: 700; font-size: .85rem; vertical-align: top; }
+.pg-table.terms td { font-size: .88rem; }
+.prep-tip { border-inline-start: 4px solid var(--accent); }
+.tabbar a { font-size: .7rem; }
+.sources li, .pg-table.terms td { overflow-wrap: anywhere; }
+.hero .btn:not(.primary) { color: var(--text); }
