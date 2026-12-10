@@ -97,7 +97,7 @@ export default {
       ['יום 7', 'סימולציית ראיון, מדדים וחזרה', ['am-metrics', 'am-behavior']],
     ],
     core: 'חמשת נושאי הליבה: SEM, ואקום, PID, מכניקה מדויקת ו-Root Cause Analysis. בהם משקיעים את רוב ההכנה.',
-    related: { domains: [['control', 'בקרה ובקרי PID'], ['dynamics', 'דינמיקה ורעידות'], ['electric', 'חשמל'], ['design', 'תכן ואיכות']], playground: [['pid', '🎛 בקר PID'], ['vib', '〰 רטט ובידוד'], ['modes', '〰 אופני קורה'], ['expand', '🌡 התפשטות תרמית'], ['spc', '📊 SPC ו-Cpk'], ['faults', '🔍 איתור תקלות חשמל']] },
+    related: { domains: [['semi', 'מוליכים למחצה ושבבים'], ['optics', 'אופטיקה ולייזרים'], ['control', 'בקרה ובקרי PID'], ['dynamics', 'דינמיקה ורעידות'], ['electric', 'חשמל'], ['design', 'תכן ואיכות']], playground: [['pid', '🎛 בקר PID'], ['vib', '〰 רטט ובידוד'], ['modes', '〰 אופני קורה'], ['expand', '🌡 התפשטות תרמית'], ['spc', '📊 SPC ו-Cpk'], ['faults', '🔍 איתור תקלות חשמל']] },
     sources: [GUIDE, POST, IR, PRO, PRIME, PRIOR, 'appliedmaterials.com/il/en/semiconductor/products.html', 'appliedmaterials.com/us/en/glossary.html'],
   },
 
@@ -529,7 +529,7 @@ export default {
         implications: [
           r`**הבמה חורגת:** מקודד, שגיאת עקיבה, פרופיל וכיול. **המדידה משתנה אחרי עצירה:** התייצבות, תהודה, drift. **המנוע ברוויה:** עומס, חיכוך, גבולות זרם, windup. **חיישן רועש:** הארקה וסיכוך לפני שנוגעים ב-D.`,
           r`אין משנים הגברים במכונה בלי נוהל, גיבוי ואימות יציבות.`,
-          r`לתרגול: תחום "בקרה ובקרי PID" (11 נושאים) ו"בקר PID" במגרש, עם במה, לוח מחומם ו-Ziegler–Nichols.`,
+          r`לתרגול: תחום "בקרה ובקרי PID" (12 נושאים, כולל בקרת Run-to-Run במפעל) ו"בקר PID" במגרש, עם במה, לוח מחומם ו-Ziegler–Nichols.`,
         ],
         tip: r`השאלה "מה תפקיד כל אות ב-PID" כמעט בטוחה. תענה עם מספרים (10 N), עם דוגמה מהכלי (במה, טמפרטורה), ועם מגבלה של כל אחד. ותסיים ב"הם לא שלבים, הם נסכמים".`,
         sources: [GUIDE, 'Ogata, Modern Control Engineering'],

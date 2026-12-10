@@ -13,6 +13,8 @@ import dynamics from './dynamics.js';
 import fea from './fea.js';
 import cad from './cad.js';
 import control from './control.js';
+import optics from './optics.js';
+import semi from './semi.js';
 
 export const domains = [
   { id: 'strength', module: strength },
@@ -27,6 +29,8 @@ export const domains = [
   { id: 'fea', module: fea },
   { id: 'cad', module: cad },
   { id: 'control', module: control },
+  { id: 'optics', module: optics },
+  { id: 'semi', module: semi },
 ];
 
 export function allDomains() {

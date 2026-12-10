@@ -1756,6 +1756,64 @@ export function trapProfile() {
   return svg(320, 158, s, 'motion profile');
 }
 
+
+// thin lens: object, image and the three principal rays
+export function thinLens(opts = {}) {
+  const f = opts.f ?? 50, dO = opts.dO ?? 75, sc = 1.0, cx = 150, ay = 90, h = 26;
+  const dI = 1 / (1 / f - 1 / dO), M = -dI / dO, hi = M * h;
+  const X = (d) => cx + d * sc, ox = cx - dO * sc, ix = cx + dI * sc;
+  let s = line(10, ay, 310, ay, 'd-muted') + `<line x1="${cx}" y1="${ay - 60}" x2="${cx}" y2="${ay + 60}" class="d-line" stroke-width="2.5"/>`;
+  s += arrow(cx, ay - 56, cx, ay - 62, 'd-line') + arrow(cx, ay + 56, cx, ay + 62, 'd-line');
+  s += `<circle cx="${X(-f)}" cy="${ay}" r="2.5" class="d-load-fill"/><circle cx="${X(f)}" cy="${ay}" r="2.5" class="d-load-fill"/>` + t(X(-f), ay + 14, 'F', 'd-text') + t(X(f), ay + 14, 'F', 'd-text');
+  s += arrow(ox, ay, ox, ay - h, 'd-curve') + t(ox, ay + 14, 'עצם', 'd-text');
+  if (ix < 312) s += arrow(ix, ay, ix, ay - hi, 'd-load') + t(ix, ay - hi + 14, 'תמונה', 'd-text-load');
+  const ray = (pts) => `<polyline points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" class="d-accent" fill="none"/>`;
+  s += ray([[ox, ay - h], [cx, ay - h], [ix, ay - hi]]) + ray([[ox, ay - h], [ix, ay - hi]]) + ray([[ox, ay - h], [cx, ay - hi], [ix, ay - hi]]);
+  s += t(160, 168, `f = ${f} · עצם ${dO} → תמונה ${Math.round(dI)} · הגדלה ${M.toFixed(1)}`, 'd-text');
+  return svg(320, 176, s, 'thin lens');
+}
+
+// energy bands: valence band, gap, conduction band for an insulator, a semiconductor and a metal
+export function bandGap() {
+  const col = (x, gap, name, sub) => {
+    if (gap < 0) return `<rect x="${x}" y="70" width="70" height="64" class="d-cold"/>` + t(x + 35, 98, 'פס אחד', 'd-text') + t(x + 35, 114, 'מלא חלקית', 'd-text') + t(x + 35, 172, name, 'd-text-accent') + t(x + 35, 186, sub, 'd-text');
+    let g = `<rect x="${x}" y="${100 + gap / 2}" width="70" height="34" class="d-section"/>` + t(x + 35, 122 + gap / 2, 'ערכיות', 'd-text');
+    g += `<rect x="${x}" y="${66 - gap / 2}" width="70" height="34" class="d-cold"/>` + t(x + 35, 88 - gap / 2, 'הולכה', 'd-text');
+    if (gap > 0) g += arrow(x + 80, 100 + gap / 2, x + 80, 100 - gap / 2, 'd-load') + t(x + 84, 104, `Eg`, 'd-text-load', 'start');
+    return g + t(x + 35, 172, name, 'd-text-accent') + t(x + 35, 186, sub, 'd-text');
+  };
+  return svg(320, 194, col(220, 56, 'מבודד', 'SiO₂ ≈ 9 eV') + col(115, 22, 'מוליך למחצה', 'Si = 1.12 eV') + col(10, -20, 'מתכת', 'פסים חופפים'), 'energy bands');
+}
+
+// MOSFET cross-section: source, drain, gate oxide, gate, channel
+export function mosfetSection() {
+  let s = `<rect x="20" y="90" width="280" height="70" class="d-section"/>` + t(160, 150, 'מצע סיליקון מסוג P', 'd-text');
+  s += `<rect x="40" y="90" width="70" height="26" rx="6" class="d-cold"/>` + t(75, 108, 'מקור N⁺', 'd-text');
+  s += `<rect x="210" y="90" width="70" height="26" rx="6" class="d-cold"/>` + t(245, 108, 'ניקוז N⁺', 'd-text');
+  s += `<rect x="110" y="82" width="100" height="8" class="d-hot"/>` + t(160, 76, 'תחמוצת שער', 'd-text-load');
+  s += `<rect x="110" y="44" width="100" height="22" class="d-beam"/>` + t(160, 59, 'שער (Gate)', 'd-text');
+  s += line(160, 44, 160, 26, 'd-line') + t(160, 20, 'V_GS > V_th', 'd-text-accent');
+  s += line(112, 95, 208, 95, 'd-load', 'stroke-dasharray="4 3"') + t(160, 128, 'תעלה של אלקטרונים', 'd-text-load');
+  s += line(75, 90, 75, 36, 'd-line') + t(75, 30, 'S', 'd-text') + line(245, 90, 245, 36, 'd-line') + t(245, 30, 'D', 'd-text');
+  s += line(110, 172, 210, 172, 'd-muted') + t(160, 186, 'אורך שער L', 'd-text');
+  return svg(320, 192, s, 'MOSFET');
+}
+
+// dies on a wafer: full dies inside the circle, partial dies at the edge lost
+export function waferDies(opts = {}) {
+  const R = 80, cx = 160, cy = 92, a = opts.die ?? 18;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${R}" class="d-section"/>`, full = 0;
+  for (let x = cx - R; x < cx + R; x += a) for (let y = cy - R; y < cy + R; y += a) {
+    const corners = [[x, y], [x + a, y], [x, y + a], [x + a, y + a]].every(([u, v]) => (u - cx) ** 2 + (v - cy) ** 2 <= R * R);
+    const any = [[x, y], [x + a, y], [x, y + a], [x + a, y + a]].some(([u, v]) => (u - cx) ** 2 + (v - cy) ** 2 <= R * R);
+    if (corners) { full++; s += `<rect x="${x + 1}" y="${y + 1}" width="${a - 2}" height="${a - 2}" class="d-cold"/>`; } else if (any) s += `<rect x="${x + 1}" y="${y + 1}" width="${a - 2}" height="${a - 2}" class="d-muted" fill="none" stroke-dasharray="2 2"/>`;
+  }
+  // a few killer defects
+  [[150, 70], [190, 120], [120, 130]].forEach(([u, v]) => (s += `<circle cx="${u}" cy="${v}" r="3.5" class="d-load-fill"/>`));
+  s += t(160, 186, `${full} שבבים שלמים · חלקיים בשוליים אבודים · נקודה = פגם הורג`, 'd-text');
+  return svg(320, 192, s, 'dies on a wafer');
+}
+
 // closed loop: setpoint → Σ → PID → actuator → plant → sensor back to Σ
 export function pidLoop(opts = {}) {
   const lab = opts.labels || ['יעד r', 'בקר PID', 'מפעיל', 'מערכת', 'חיישן'];
@@ -1861,7 +1919,7 @@ export const registry = {
   turning, milling, sheetBend, moldPart, amLayers, costCurves, cpkCurve, npiFlow, fishbone,
   massSpringDamper, freeResponse, resonanceCurve, transmissibilityCurve, unbalanceRotor, inertiaShapes, brakingGraph, psdPlot,
   barElements, meshRefine, convergencePlot, singularity, symmetryModel, modeShapes, dofCube, projectionSymbols, featureTree,
-  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector, bodeMargins, cascadeLoop, trapProfile,
+  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector, bodeMargins, cascadeLoop, trapProfile, thinLens, bandGap, mosfetSection, waferDies,
 };
 
 // content uses {fn:'beam', args:['ss-udl',{diagrams:true}]}
