@@ -69,4 +69,40 @@ export function controlChecks(check, near) {
   check('ct-practical example: FF = m·a = 2 kg · 5 m/s² = 10 N', near(2 * 5, 10, 1e-12));
   check('ct-practical example: sampling 10× bandwidth: 50 Hz → 500 Hz', near(50 * 10, 500, 1e-12));
   check('zeta↔overshoot inverse', [0.2, 0.4, 0.6, 0.8].every((z) => near(p.zetaFromOvershoot(p.overshootPct(z)), z, 1e-9)));
+
+  // 9. frequency response: the margins from the Bode computation agree with closed forms and with the simulation
+  {
+    const m8 = p.margins({ plant: 'thermal', Kp: 8 });
+    check('pid bode: three lags, Kp = 8 → GM = 2 (6 dB) at ω = √3/τ', near(m8.gm, 2, 1e-6) && near(m8.w180, Math.sqrt(3) / 20, 1e-6));
+    const mp = p.margins({ plant: 'stage', Kp: 0.05 }); // P around the stage: standard 2nd-order loop with ζ = 0.4
+    check('pid bode: P on the stage, PM = exact second-order value for ζ = 0.4 (43.1°)', near(mp.pm, p.pmFromZeta(0.4), 1e-6), `${mp.pm}`);
+    check('pid bode: PM ≈ 100ζ rule within 10% at ζ = 0.4–0.6', [0.4, 0.5, 0.6].every((z) => Math.abs(p.pmFromZeta(z) - 100 * z) / (100 * z) < 0.1));
+    // with a sensor delay the gain margin moves, and the simulation oscillates exactly where it says
+    const md = p.margins({ plant: 'thermal', Kp: 4, delay: 10 }), Ku = 4 * md.gm;
+    const at = p.oscillation(p.simulate({ plant: 'thermal', Kp: Ku, dMode: 'meas', sat: false, T: 2500, delay: 10 }));
+    const lo = p.oscillation(p.simulate({ plant: 'thermal', Kp: 0.95 * Ku, dMode: 'meas', sat: false, T: 2500, delay: 10 }));
+    const hi = p.oscillation(p.simulate({ plant: 'thermal', Kp: 1.05 * Ku, dMode: 'meas', sat: false, T: 2500, delay: 10 }));
+    check('pid bode: with a 10 s delay, Ku from the Bode plot is the stability limit in the simulation', lo.kind === 'decaying' && at.kind === 'sustained' && hi.kind === 'growing', `${lo.kind} ${at.kind} ${hi.kind} Ku=${Ku}`);
+    check('pid bode: ... and the period of oscillation is 2π/ω180 (1%)', near(at.period, (2 * Math.PI) / md.w180, 0.01), `${at.period}`);
+    check('pid bode: the delay lowers Ku below the delay-free 16', Ku < 16 && Ku > 5, String(Ku));
+    // the default stage PID: PM from the plot, and the delay that eats it destabilises the simulation
+    const ms = p.margins({ plant: 'stage', Kp: 4, Ki: 40, Kd: 0.15, filter: true }), Tmax = ((ms.pm * Math.PI) / 180) / ms.wc;
+    check('pid bode: default stage PID has a healthy margin (50°–75°)', ms.pm > 50 && ms.pm < 75, `${ms.pm}`);
+    const base = { plant: 'stage', Kp: 4, Ki: 40, Kd: 0.15, filter: true, dMode: 'meas', sat: false, T: 1.5 };
+    const ok = p.simulate({ ...base, delay: 0.85 * Tmax }), bad = p.simulate({ ...base, delay: 1.15 * Tmax });
+    check('pid bode: delay below PM/ωc stays stable, above it the stage oscillates', !ok.unstable && p.oscillation(ok, 0.5).kind === 'decaying' && (bad.unstable || p.oscillation(bad, 0.5).kind === 'growing'), `Tmax=${Tmax}`);
+    check('pid sim: a zero delay gives the same run as no delay option', (() => { const a = p.simulate({ plant: 'msd', Kp: 4, Ki: 2, Kd: 2.5 }), b = p.simulate({ plant: 'msd', Kp: 4, Ki: 2, Kd: 2.5, delay: 0 }); return a.y.every((v, i) => v === b.y[i]); })());
+  }
+  // 10. numbers in the new lessons
+  check('ct-model: 0.5·40 = 20 °C; 12.6 at τ; 19.0 at 3τ; 1.5/2.5 = 0.6', near(0.5 * 40, 20, 1e-12) && near(20 * p.firstOrderAt(20, 20), 12.64, 1e-3) && near(20 * p.firstOrderAt(60, 20), 19.0, 2e-3) && near(1.5 / 2.5, 0.6, 1e-12));
+  check('ct-freq: 79·0.003 rad = 13.6°, 65 − 13.6 = 51.4°, Tmax = 14.4 ms', near(p.delayPhaseDeg(79, 0.003), 13.6, 2e-3) && near(65 - p.delayPhaseDeg(79, 0.003), 51.4, 2e-3) && near((65 * Math.PI) / 180 / 79, 0.0144, 3e-3));
+  check('ct-freq question: 100 rad/s · 2 ms = 11.5°', near(p.delayPhaseDeg(100, 0.002), 11.46, 1e-3));
+  check('ct-stability: Routh on (τs+1)³ + KpK gives KpK < 8; Ku = 16, Tu = 72.6 s; K = 2 → 4', (() => { const tau = 20, crit = (k) => 3 * tau ** 2 * 3 * tau > tau ** 3 * (1 + k); return crit(7.999) && !crit(8.001) && near(8 / 0.5, 16, 1e-12) && near((2 * Math.PI * 20) / Math.sqrt(3), 72.55, 1e-3) && 8 / 2 === 4; })());
+  check('ct-digital: alias |900−1000| = 100 Hz; ZOH 500·1e-4/2 rad = 1.43°; 5 nm/1e-4 s = 50 µm/s', Math.abs(900 - 1000) === 100 && near((500 * 1e-4 / 2) * 180 / Math.PI, 1.43, 2e-3) && near(5e-9 / 1e-4, 50e-6, 1e-12));
+  {
+    const d = 0.01, v = 0.2, a = 5, t = d / v + v / a, tTri = 2 * Math.sqrt(0.004 / a);
+    check('ct-motion: v²/a = 8 mm < 10 mm, t = 0.09 s, F = 10 N; 4 mm → 0.057 s', near((v * v) / a, 0.008, 1e-12) && near(t, 0.09, 1e-12) && 2 * 5 === 10 && near(tTri, 0.0566, 2e-3));
+    // the triangle formula agrees with the trapezoid at the boundary d = v²/a
+    check('ct-motion: triangle and trapezoid meet at d = v²/a', near(2 * Math.sqrt(0.008 / a), 0.008 / v + v / a, 1e-9));
+  }
 }

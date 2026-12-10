@@ -1713,6 +1713,49 @@ export function launcherErector() {
   return svg(320, 170, s, 'launcher erector');
 }
 
+
+// Bode sketch of a loop: magnitude and phase on log ω, with ωc, the phase margin and the gain margin marked
+export function bodeMargins() {
+  const x0 = 40, W = 260, lw = (w) => x0 + ((Math.log10(w) + 1) / 3) * W; // ω from 0.1 to 100
+  const L = (w) => { const mag = 3 / (w * Math.hypot(1, w / 2) * Math.hypot(1, w / 20)); const ph = -90 - (Math.atan(w / 2) + Math.atan(w / 20)) * 57.2958; return [20 * Math.log10(mag), ph]; };
+  const yM = (db) => 60 - db * 0.6, yP = (ph) => 100 + (-ph - 90) * 0.42;
+  let pm = '', pp = '';
+  for (let i = 0; i <= 120; i++) { const w = 0.1 * 1000 ** (i / 120), [d, ph] = L(w); pm += `${i ? 'L' : 'M'}${lw(w).toFixed(1)},${Math.max(8, Math.min(112, yM(d))).toFixed(1)} `; pp += `${i ? 'L' : 'M'}${lw(w).toFixed(1)},${yP(ph).toFixed(1)} `; }
+  const bis = (f) => { let a = 0.1, b = 100; for (let k = 0; k < 50; k++) { const m = Math.sqrt(a * b); if (f(m) > 0) a = m; else b = m; } return Math.sqrt(a * b); };
+  const wc = bis((w) => L(w)[0]), w180 = bis((w) => L(w)[1] + 180);
+  let s = line(x0, yM(0), x0 + W, yM(0), 'd-muted', 'stroke-dasharray="4 3"') + t(x0 - 4, yM(0) + 4, '0 dB', 'd-text', 'end');
+  s += line(x0, yP(-180), x0 + W, yP(-180), 'd-muted', 'stroke-dasharray="4 3"') + t(x0 - 4, yP(-180) + 4, '−180°', 'd-text', 'end');
+  s += `<path d="${pm}" class="d-curve" fill="none"/><path d="${pp}" class="d-load" fill="none"/>`;
+  s += line(lw(wc), 8, lw(wc), 172, 'd-muted', 'stroke-dasharray="2 3"') + t(lw(wc), 186, 'ωc', 'd-text-accent');
+  s += line(lw(wc), yP(-180), lw(wc), yP(L(wc)[1]), 'd-accent') + t(lw(wc) + 4, (yP(-180) + yP(L(wc)[1])) / 2, 'PM', 'd-text-accent', 'start');
+  s += line(lw(w180), yM(0), lw(w180), yM(L(w180)[0]), 'd-accent') + t(lw(w180) + 4, (yM(0) + yM(L(w180)[0])) / 2 + 4, 'GM', 'd-text-accent', 'start');
+  s += line(lw(w180), yM(L(w180)[0]), lw(w180), yP(-180), 'd-muted', 'stroke-dasharray="2 3"');
+  s += t(x0 + W, 20, '|L| dB', 'd-text', 'end') + t(x0 + W, 196, 'log ω', 'd-text', 'end') + t(x0 + 6, 120, '∠L', 'd-text-load', 'start');
+  return svg(320, 200, s, 'Bode margins');
+}
+
+// cascade: position loop gives the velocity setpoint, velocity loop gives the current setpoint
+export function cascadeLoop() {
+  const box = (x, w, n, cls = 'd-section') => `<rect x="${x}" y="40" width="${w}" height="28" rx="5" class="${cls}"/>` + t(x + w / 2, 58, n, 'd-text');
+  let s = box(10, 52, 'מיקום', 'd-cold') + arrow(62, 54, 80, 54, 'd-muted', 'arrm') + box(82, 52, 'מהירות', 'd-cold') + arrow(134, 54, 152, 54, 'd-muted', 'arrm') + box(154, 46, 'זרם', 'd-cold') + arrow(200, 54, 216, 54, 'd-muted', 'arrm') + box(218, 46, 'מגבר') + arrow(264, 54, 278, 54, 'd-muted', 'arrm') + box(280, 34, 'M');
+  const back = (x0, x1, y, lab) => line(x1, 68, x1, y, 'd-muted') + line(x1, y, x0, y, 'd-muted') + arrow(x0, y, x0, 70, 'd-muted', 'arrm') + t((x0 + x1) / 2, y - 4, lab, 'd-text-accent');
+  s += back(36, 296, 130, 'מקודד: מיקום') + back(108, 290, 108, 'מהירות (נגזרת)') + back(177, 284, 88, 'חיישן זרם');
+  s += t(160, 22, 'כל חוג פנימי מהיר פי 5–10 מהחוג שמעליו', 'd-text') + t(160, 152, 'חוג הזרם: kHz · מהירות: מאות Hz · מיקום: עשרות Hz', 'd-text');
+  return svg(320, 160, s, 'cascade loops');
+}
+
+// trapezoidal velocity profile, with the S-curve version dashed
+export function trapProfile() {
+  const x0 = 30, y0 = 120, W = 260, H = 80;
+  let s = line(x0, y0, x0 + W, y0, 'd-line') + line(x0, y0, x0, 24, 'd-line');
+  s += `<path d="M${x0},${y0} L${x0 + 70},${y0 - H} L${x0 + 190},${y0 - H} L${x0 + 260},${y0}" class="d-curve" fill="none"/>`;
+  s += `<path d="M${x0},${y0} C${x0 + 40},${y0} ${x0 + 40},${y0 - H} ${x0 + 85},${y0 - H} L${x0 + 175},${y0 - H} C${x0 + 220},${y0 - H} ${x0 + 220},${y0} ${x0 + 260},${y0}" class="d-load" fill="none" stroke-dasharray="5 3"/>`;
+  s += t(x0 + 35, y0 + 16, 'האצה a', 'd-text') + t(x0 + 130, y0 + 16, 'מהירות v קבועה', 'd-text') + t(x0 + 225, y0 + 16, 'האטה', 'd-text');
+  s += t(x0 + 130, y0 - H - 8, 'v_max', 'd-text-accent') + t(x0 + 6, 20, 'v', 'd-text', 'start') + t(x0 + W, y0 - 6, 'זמן', 'd-text', 'end');
+  s += t(160, 150, 'השטח מתחת לגרף = המרחק. מקווקו: S-curve (jerk מוגבל)', 'd-text');
+  return svg(320, 158, s, 'motion profile');
+}
+
 // closed loop: setpoint → Σ → PID → actuator → plant → sensor back to Σ
 export function pidLoop(opts = {}) {
   const lab = opts.labels || ['יעד r', 'בקר PID', 'מפעיל', 'מערכת', 'חיישן'];
@@ -1818,7 +1861,7 @@ export const registry = {
   turning, milling, sheetBend, moldPart, amLayers, costCurves, cpkCurve, npiFlow, fishbone,
   massSpringDamper, freeResponse, resonanceCurve, transmissibilityCurve, unbalanceRotor, inertiaShapes, brakingGraph, psdPlot,
   barElements, meshRefine, convergencePlot, singularity, symmetryModel, modeShapes, dofCube, projectionSymbols, featureTree,
-  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector,
+  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector, bodeMargins, cascadeLoop, trapProfile,
 };
 
 // content uses {fn:'beam', args:['ss-udl',{diagrams:true}]}

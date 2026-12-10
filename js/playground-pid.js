@@ -5,7 +5,7 @@
 // engineer reads off: rise time, overshoot, settling time, steady error, disturbance rejection.
 // A time cursor shows the loop at one instant. A Ziegler-Nichols helper measures Ku and Tu.
 // Math: js/pid.js (tests/control-cases.mjs).
-import { simulate, metrics, oscillation, zieglerNichols, PLANTS, SRC_PID } from './pid.js';
+import { simulate, metrics, oscillation, zieglerNichols, margins, PLANTS, SRC_PID } from './pid.js';
 import { ltr, num, text, arrow, slider, chips, plot, COL } from './elec-ui.js';
 
 const KEY = 'mh-pg-pid-v1';
@@ -14,7 +14,7 @@ const PRESETS = {
   thermal: [['p', 'P בלבד', { Kp: 3, Ki: 0, Kd: 0 }], ['pi', 'PI', { Kp: 4, Ki: 0.05, Kd: 0 }], ['pid', 'PID', { Kp: 5, Ki: 0.07, Kd: 60 }], ['zn', 'Ziegler-Nichols', null], ['wind', 'רוויה ו-windup', { Kp: 5, Ki: 0.2, Kd: 60, umax: 30, aw: false }]],
   msd: [['p', 'P בלבד', { Kp: 4, Ki: 0, Kd: 0 }], ['pd', 'PD', { Kp: 4, Ki: 0, Kd: 2.5 }], ['pid', 'PID', { Kp: 4, Ki: 2, Kd: 2.5 }], ['big', 'Kp גבוה', { Kp: 18, Ki: 2, Kd: 0.5 }]],
 };
-const defaults = () => ({ plant: 'stage', ...PLANTS.stage.gains, dMode: 'meas', filter: true, aw: true, sat: true, noise: false, dist: true, ramp: 0, ff: false, umax: null, cur: 0.3, parts: true });
+const defaults = () => ({ plant: 'stage', ...PLANTS.stage.gains, dMode: 'meas', filter: true, aw: true, sat: true, noise: false, dist: true, ramp: 0, ff: false, delay: 0, umax: null, cur: 0.3, parts: true });
 let st = null;
 function load() {
   st = defaults();
@@ -22,13 +22,15 @@ function load() {
   if (!PLANTS[st.plant]) st.plant = 'stage';
   const L = PLANTS[st.plant].lim; for (const g of ['Kp', 'Ki', 'Kd']) st[g] = Math.min(L[g][1], Math.max(0, Number(st[g]) || 0));
   if (!['meas', 'err'].includes(st.dMode)) st.dMode = 'meas';
+  if (!DELAYS[st.plant].includes(st.delay)) st.delay = 0;
   st.cur = Math.min(1, Math.max(0, st.cur));
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
 const P = () => PLANTS[st.plant];
-const run = () => simulate({ plant: st.plant, Kp: st.Kp, Ki: st.Ki, Kd: st.Kd, dMode: st.dMode, filter: st.filter, aw: st.aw, sat: st.sat, noise: st.noise, dist: st.dist, ramp: st.plant === 'thermal' ? 0 : st.ramp, ff: st.ff, umax: st.umax ?? undefined });
+const run = () => simulate({ plant: st.plant, Kp: st.Kp, Ki: st.Ki, Kd: st.Kd, dMode: st.dMode, filter: st.filter, aw: st.aw, sat: st.sat, noise: st.noise, dist: st.dist, ramp: st.plant === 'thermal' ? 0 : st.ramp, ff: st.ff, delay: st.delay, umax: st.umax ?? undefined });
 const fmtT = (v) => (v === null || v === undefined ? '—' : st.plant === 'thermal' ? `${num(v, 0)} s` : st.plant === 'stage' ? `${num(v * 1000, 0)} ms` : `${num(v, 2)} s`);
 const yUnit = () => P().y;
+const DELAYS = { stage: [0, 0.002, 0.005], thermal: [0, 5, 15], msd: [0, 0.1, 0.3] };
 const satLabel = () => (st.plant === 'stage' ? `±${st.umax ?? P().umax} N` : st.plant === 'thermal' ? `0 עד ${st.umax ?? P().umax}%` : `±${st.umax ?? P().umax}`);
 const showY = (v) => (st.plant === 'thermal' ? P().base + v : v); // the plate is shown in °C, not as a rise
 
@@ -73,7 +75,8 @@ export function renderPid(root) {
     <div class="card pg-stage"><div id="pdLoop" style="margin-top:22px"></div><div id="pdY"></div><div id="pdU"></div>
       <label class="pg-range"><span>סמן זמן <b id="pdCurV"></b></span><input type="range" id="pdCur" min="0" max="1" step="0.002" value="${st.cur}" aria-label="סמן זמן"></label><div id="pdBars"></div></div>
     <div class="card" id="pdEd"></div>
-    <div class="card" id="pdRes"></div>`;
+    <div class="card" id="pdRes"></div>
+    <div class="card" id="pdBode"></div>`;
   const $ = (s) => root.querySelector(s);
   let sim = null, m = null;
   const editor = () => {
@@ -87,7 +90,8 @@ export function renderPid(root) {
       ${st.sat ? chips([[1, 'anti-windup פעיל'], [0, 'בלי anti-windup']], st.aw ? 1 : 0, 'aw') : ''}
       ${chips([[1, `${P().distName}`], [0, 'בלי הפרעה']], st.dist ? 1 : 0, 'dist')}${chips([[1, 'רעש בחיישן'], [0, 'חיישן נקי']], st.noise ? 1 : 0, 'noise')}
       ${st.plant !== 'thermal' ? `<h3 class="pg-h">הפקודה</h3>${chips(st.plant === 'stage' ? [[0, 'מדרגה'], [0.1, 'פרופיל S של 100 ms'], [0.2, 'פרופיל S של 200 ms']] : [[0, 'מדרגה'], [2, 'פרופיל S של 2 s']], st.ramp, 'ramp')}` : ''}
-      ${chips([[1, 'עם feedforward מהמודל'], [0, 'בלי feedforward']], st.ff ? 1 : 0, 'ff')}`;
+      ${chips([[1, 'עם feedforward מהמודל'], [0, 'בלי feedforward']], st.ff ? 1 : 0, 'ff')}
+      <h3 class="pg-h">השהיה בחיישן</h3>${chips(DELAYS[st.plant].map((d) => [d, d === 0 ? 'בלי השהיה' : fmtT(d)]), st.delay, 'delay')}`;
   };
   const verdict = () => {
     if (sim.unstable) return '<div class="pg-status bad">המערכת לא יציבה: התגובה גדלה בלי גבול. הורד את Kp או את Ki.</div>';
@@ -131,6 +135,32 @@ export function renderPid(root) {
     return `<div class="pg-status ${o.kind === 'sustained' ? 'good' : 'warn'}">📐 ניסוי Ziegler–Nichols: ${msg}${o.period ? ` מחזור ${ltr(fmtT(o.period))}.` : ''}</div>
       ${o.kind === 'sustained' ? `<p class="small">${ltr(`Ku = ${num(st.Kp, 2)}, Tu = ${fmtT(o.period)}`)}. לפי הטבלה: ${ltr('Kp = 0.6Ku, Ti = Tu/2, Td = Tu/8')}.</p><div class="chips"><button class="chip" data-act="applyzn" data-ku="${st.Kp}" data-tu="${o.period}">החל רווחי ZN</button></div>` : ''}`;
   };
+
+  // frequency response of the open loop L = C·G·e^(−jωT): Bode plot, crossover, phase and gain margins
+  const bode = () => {
+    const o = { plant: st.plant, Kp: st.Kp, Ki: st.Ki, Kd: st.Kd, filter: st.filter, delay: st.delay }, m = margins(o, 400);
+    if (st.Kp === 0 && st.Ki === 0 && st.Kd === 0) return '<h3>📈 תגובת תדר</h3><p class="small muted">כל ההגברים באפס: אין חוג.</p>';
+    const xs = m.ws.map((w) => Math.log10(w)), db = m.pts.map((p) => Math.max(-80, Math.min(80, 20 * Math.log10(p.mag)))), ph = m.pts.map((p) => Math.max(-360, (p.phase * 180) / Math.PI));
+    const flat = (v) => xs.map(() => v); // reference lines: 0 dB and −180°
+    const marks = []; if (m.wc) marks.push({ x: Math.log10(m.wc), label: 'ωc' }); if (Number.isFinite(m.gm) && m.w180) marks.push({ x: Math.log10(m.w180), label: '−180°', col: COL.s });
+    const fmtW = (w) => `${num(w, w < 1 ? 4 : 1)} rad/s (${num(w / (2 * Math.PI), w < 6 ? 4 : 1)} Hz)`;
+    const pm = m.pm, gm = m.gmDb, maxDelay = pm !== null && m.wc ? ((pm * Math.PI) / 180) / m.wc : null;
+    const cls = pm === null ? 'warn' : pm <= 0 ? 'bad' : pm < 45 ? 'warn' : 'good';
+    const verdict = pm === null ? 'ההגבר לא חוצה את 0 dB בטווח: החוג איטי מאוד או שאין לו רוחב סרט.' : pm <= 0 ? 'שולי פאזה שליליים: החוג הסגור לא יציב.' : pm < 30 ? 'שולי פאזה קטנים: יציב, אבל עם חריגה גדולה ותנודות.' : pm < 45 ? 'שולי פאזה גבוליים: יציב, עם חריגה ניכרת. היעד המקובל הוא 45°–60°.' : pm <= 70 ? 'שולי פאזה בריאים (45°–60° זה היעד המקובל).' : 'שולי פאזה גדולים: שמרני, אפשר כנראה להאיץ.';
+    return `<h3>📈 תגובת תדר של החוג הפתוח</h3>
+      <p class="small muted">${ltr('L(jω) = C(jω)·G(jω)' + (st.delay ? '·e^(−jωT)' : ''))}: כמה החוג מגביר ומשהה אות בכל תדר. היציבות נקבעת בתדר שבו ההגבר יורד ל-1 (0 dB).</p>
+      ${plot({ xs, series: [{ ys: flat(0), col: 'var(--muted)', dash: '4 3', w: 1 }, { ys: db, col: COL.v, label: '|L| dB', w: 2 }], units: { x: 'log₁₀ ω', l: 'dB' }, marks, zero: true, H: 140 })}
+      ${plot({ xs, series: [{ ys: flat(-180), col: COL.s, dash: '4 3', w: 1, label: '−180°' }, { ys: ph, col: COL.q, label: '∠L°', w: 2 }], units: { x: 'log₁₀ ω', l: '°' }, marks, H: 140 })}
+      <p class="small muted">הפאזה מוצגת עד −360°; הגבר בטווח ±80 dB.</p>${''}
+      <div class="pg-status ${cls}">${verdict}</div>
+      <div class="pg-max">
+        <div><span>תדר חציה ωc (רוחב סרט בקירוב)</span><b>${ltr(m.wc ? fmtW(m.wc) : '—')}</b></div>
+        <div><span>שולי פאזה (PM)</span><b>${ltr(pm === null ? '—' : `${num(pm, 1)}°`)}</b></div>
+        <div><span>שולי הגבר (GM)</span><b>${ltr(Number.isFinite(gm) ? `${num(gm, 1)} dB (×${num(m.gm, 2)})` : '∞')}</b></div>
+        <div><span>השהיה נוספת עד חוסר יציבות</span><b>${ltr(maxDelay !== null && maxDelay > 0 ? fmtT(maxDelay) : '—')}</b></div></div>
+      <p class="small">💡 השהיה ${ltr('T')} לא משנה את ההגבר, אבל מורידה פאזה של ${ltr('ω·T')}: ככל שהחוג מהיר יותר (ωc גבוה), אותה השהיה "אוכלת" יותר שולי פאזה. לכן חוג מהיר דורש חיישן ובקר מהירים.</p>
+      ${Number.isFinite(m.gm) ? `<p class="small">💡 שולי הגבר של ${ltr(`×${num(m.gm, 2)}`)} אומרים שאפשר להכפיל את כל הבקר פי ${ltr(num(m.gm, 2))} עד שהמערכת תתנדנד. בניסוי Ziegler–Nichols עם P בלבד זה בדיוק Ku.</p>` : ''}`;
+  };
   const draw = (full = true) => {
     sim = run(); m = metrics(sim);
     const n = sim.t.length, every = Math.max(1, Math.floor(n / 500)), idx = []; for (let i = 0; i < n; i += every) idx.push(i);
@@ -148,6 +178,7 @@ export function renderPid(root) {
     $('#pdBars').innerHTML = partsBars(sim, ci);
     $('#pdCurV').innerHTML = ltr(fmtT(sim.t[ci]));
     $('#pdRes').innerHTML = results();
+    $('#pdBode').innerHTML = bode();
     $('#pdPlant').innerHTML = Object.entries(PLANTS).map(([id, p]) => `<button class="chip" data-act="plant" data-v="${id}" aria-pressed="${id === st.plant}">${p.name}</button>`).join('');
     $('#pdPre').innerHTML = PRESETS[st.plant].map(([id, name]) => `<button class="chip" data-act="pre" data-v="${id}">${name}</button>`).join('') + `<button class="chip" data-act="parts" aria-pressed="${st.parts}">P/I/D בגרף</button>`;
     if (full) $('#pdEd').innerHTML = editor();
@@ -168,6 +199,7 @@ export function renderPid(root) {
     else if (a === 'parts') st.parts = !st.parts;
     else if (a === 'dMode') st.dMode = v;
     else if (a === 'ramp') st.ramp = Number(v);
+    else if (a === 'delay') st.delay = Number(v);
     else if (['filter', 'sat', 'aw', 'dist', 'noise', 'ff'].includes(a)) st[a] = v === '1';
     else return;
     save(); draw();

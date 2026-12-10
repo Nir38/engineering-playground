@@ -11,6 +11,11 @@
 
 export const SRC_PID = 'Ogata, Modern Control Engineering; Åström & Hägglund, Advanced PID Control';
 
+// ---------- complex numbers as [re, im] ----------
+export const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+export const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+const cabs = (a) => Math.hypot(a[0], a[1]);
+
 // ---------- plants ----------
 // each: n states, f(x, u, d) -> dx/dt, y(x) in display units, and the defaults shown in the playground
 export const PLANTS = {
@@ -25,6 +30,8 @@ export const PLANTS = {
     out(x) { return x[0] * 1000; },
     ff(r, rd, rdd) { return (this.m * rdd + this.b * rd) / 1000; }, // r in mm: F = m·a + b·v
     distName: 'כוח הפרעה (כבל נגרר)',
+    // G(jω) from force [N] to position [mm]: 1000 / (jω (m jω + b))
+    G(w) { return cdiv([1000, 0], cmul([0, w], [this.b, this.m * w])); },
   },
   thermal: {
     name: 'לוח מחומם (3 השהיות)', y: '°C', u: '%', r0: 0, r1: 8, T: 600, dt: 0.1, umin: 0, umax: 100, noise: 0.05, dist: -10, tf: 2,
@@ -37,6 +44,7 @@ export const PLANTS = {
     out(x) { return x[2]; },
     ff(r) { return r / this.K; }, // the steady heater power for this temperature
     distName: 'איבוד חום (דלת נפתחה)',
+    G(w) { const d = [1, w * this.tau]; return cdiv([this.K, 0], cmul(d, cmul(d, d))); },
   },
   msd: {
     name: 'מסה-קפיץ-מרסן (מנורמל)', y: '', u: '', r0: 0, r1: 1, T: 20, dt: 0.005, umin: -20, umax: 20, noise: 0.005, dist: -0.5, tf: 0.05,
@@ -48,6 +56,7 @@ export const PLANTS = {
     out(x) { return x[0]; },
     ff(r, rd, rdd) { return this.m * rdd + this.c * rd + this.k * r; },
     distName: 'כוח הפרעה קבוע',
+    G(w) { return cdiv([1, 0], [this.k - this.m * w * w, this.c * w]); },
   },
 };
 
@@ -55,7 +64,7 @@ export const PLANTS = {
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // opts: { plant: id, Kp, Ki, Kd, aw (anti-windup), dMode: 'meas' | 'err', filter (bool), noise (bool),
-//         dist (bool), sat (bool), ramp (s, 0 = step), ff (bool, feedforward from the plant model), T, dt, stepAt (fraction of T), distAt (fraction of T), seed }
+//         dist (bool), sat (bool), ramp (s, 0 = step), ff (bool, feedforward from the plant model), delay (s, sensor dead time), T, dt, stepAt (fraction of T), distAt (fraction of T), seed }
 export function simulate(opts) {
   const P = PLANTS[opts.plant] || PLANTS.stage;
   const T = opts.T || P.T, dt = opts.dt || P.dt, N = Math.round(T / dt);
@@ -69,6 +78,8 @@ export function simulate(opts) {
   const deriv = (s, u, d) => P.f.call(P, s, u, d);
   const out = { t: [], y: [], ym: [], r: [], u: [], uP: [], uI: [], uD: [], uF: [], sat: [], plant: P, tStep, tDist: opts.dist ? tDist : null, r0, r1, ramp };
   let I = 0, dF = 0, ePrev = null, ymPrev = null;
+  // sensor (transport) delay: the controller sees the output `delay` seconds late
+  const nDel = Math.max(0, Math.round((opts.delay || 0) / dt)), hist = [];
   for (let k = 0; k <= N; k++) {
     const t = k * dt, d = t >= tDist ? dVal : 0;
     // setpoint: a step, or a ramp of `ramp` seconds (a motion profile, as a stage really moves)
@@ -78,7 +89,10 @@ export function simulate(opts) {
     const rd = ramp > 0 && sP > 0 && sP < 1 ? ((A * Math.PI) / (2 * ramp)) * Math.sin(Math.PI * sP) : 0;
     const rdd = ramp > 0 && sP > 0 && sP < 1 ? ((A * Math.PI ** 2) / (2 * ramp ** 2)) * Math.cos(Math.PI * sP) : 0;
     const uff = opts.ff && P.ff ? P.ff(r, rd, rdd) : 0; // feedforward: the input the model says this motion needs
-    const y = P.out(x), ym = y + sig * gauss(), e = r - ym;
+    const y = P.out(x); hist.push(y);
+    const yd = hist.length > nDel ? hist[hist.length - 1 - nDel] : 0;
+    if (hist.length > nDel + 1) hist.shift();
+    const ym = yd + sig * gauss(), e = r - ym;
     // derivative of the error, or "on the measurement": the setpoint's own (known, smooth) rate minus the measured
     // rate, so a jump in the setpoint gives no kick but a motion profile is still followed
     const raw = ePrev === null ? 0 : opts.dMode === 'err' ? (e - ePrev) / dt : rd - (ym - ymPrev) / dt;
@@ -154,3 +168,45 @@ export function zieglerNichols(Ku, Tu, type = 'PID') {
 }
 // three equal lags K/(τs+1)³ under P control: oscillates at ω = √3/τ when Kp·K = 8
 export const ultimateThreeLags = (K, tau) => ({ Ku: 8 / K, Tu: (2 * Math.PI * tau) / Math.sqrt(3) });
+
+// ---------- frequency response of the loop L = C·G·e^(−jωT) ----------
+// PID with the same filtered derivative as the simulation: C = Kp + Ki/(jω) + Kd·jω/(1 + jωTf)
+export function pidC(w, Kp, Ki, Kd, Tf = 0) { return [Kp, -Ki / w].map((v, i) => v + cdiv([0, Kd * w], [1, w * Tf])[i]); }
+// phase is accumulated factor by factor so it does not wrap at ±180°
+export function loopAt(o, w) {
+  const P = PLANTS[o.plant], Tf = o.filter ? (o.tf ?? P.tf) : 0, C = pidC(w, o.Kp, o.Ki || 0, o.Kd || 0, Tf), G = P.G(w);
+  const phC = Math.atan2(C[1], C[0]);
+  let phG;
+  if (o.plant === 'stage') phG = -Math.PI / 2 - Math.atan2(P.m * w, P.b);
+  else if (o.plant === 'thermal') phG = -3 * Math.atan(w * P.tau);
+  else phG = -Math.atan2(P.c * w, P.k - P.m * w * w);
+  return { mag: cabs(C) * cabs(G), phase: phC + phG - w * (o.delay || 0), C, G };
+}
+export const W_RANGE = { stage: [1, 1e4], thermal: [1e-4, 1], msd: [0.01, 100] };
+// gain and phase margins: scan a log grid, refine each crossing by bisection
+export function margins(o, n = 1200) {
+  const [w0, w1] = W_RANGE[o.plant], ws = [], pts = [];
+  for (let i = 0; i <= n; i++) { const w = w0 * (w1 / w0) ** (i / n); ws.push(w); pts.push(loopAt(o, w)); }
+  const refine = (a, b, f) => { for (let k = 0; k < 60; k++) { const m = Math.sqrt(a * b); if (Math.sign(f(m)) === Math.sign(f(a))) a = m; else b = m; } return Math.sqrt(a * b); };
+  let wc = null, w180 = null;
+  for (let i = 1; i <= n; i++) {
+    if (wc === null && (pts[i - 1].mag - 1) * (pts[i].mag - 1) <= 0) wc = refine(ws[i - 1], ws[i], (w) => loopAt(o, w).mag - 1);
+  }
+  // the gain margin is read at the first −180° crossing above the gain crossover (a crossing below it, as with
+  // PID around a double integrator, makes the loop conditionally stable but is not the margin that matters)
+  for (let i = 1; i <= n; i++) {
+    if (wc !== null && ws[i] < wc) continue;
+    if ((pts[i - 1].phase + Math.PI) * (pts[i].phase + Math.PI) <= 0) { w180 = refine(ws[i - 1], ws[i], (w) => loopAt(o, w).phase + Math.PI); break; }
+  }
+  const deg = 180 / Math.PI;
+  return {
+    wc, w180, ws, pts,
+    pm: wc === null ? null : 180 + loopAt(o, wc).phase * deg,
+    gm: w180 === null ? Infinity : 1 / loopAt(o, w180).mag,
+    gmDb: w180 === null ? Infinity : -20 * Math.log10(loopAt(o, w180).mag),
+  };
+}
+// textbook helpers for the frequency-response lessons
+export const pmFromZeta = (z) => (Math.atan((2 * z) / Math.sqrt(Math.sqrt(1 + 4 * z ** 4) - 2 * z * z)) * 180) / Math.PI; // exact for the standard 2nd-order loop
+export const delayPhaseDeg = (w, T) => (w * T * 180) / Math.PI;
+export const firstOrderAt = (t, tau) => 1 - Math.exp(-t / tau);
