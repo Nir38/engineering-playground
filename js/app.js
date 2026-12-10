@@ -9,7 +9,7 @@ import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.j
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
 import { tracks } from '../data/prep/index.js';
 
-const APP_VERSION = '3.65.0';
+const APP_VERSION = '3.66.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }

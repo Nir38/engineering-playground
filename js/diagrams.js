@@ -1814,6 +1814,46 @@ export function waferDies(opts = {}) {
   return svg(320, 192, s, 'dies on a wafer');
 }
 
+
+// laser: pump, gain medium between a high reflector and a partly transmitting output coupler
+export function laserCavity() {
+  let s = `<rect x="40" y="50" width="10" height="60" class="d-section"/>` + t(45, 128, 'מראה 100%', 'd-text');
+  s += `<rect x="270" y="50" width="8" height="60" class="d-cold"/>` + t(274, 128, 'מראת יציאה', 'd-text');
+  s += `<rect x="100" y="64" width="120" height="32" rx="6" class="d-hot"/>` + t(160, 76, 'תווך מגביר', 'd-text');
+  for (let i = 0; i < 2; i++) s += line(52, 84 + i * 6, 268, 84 + i * 6, 'd-load');
+  s += arrow(282, 80, 314, 80, 'd-load') + t(300, 70, 'קרן', 'd-text-load');
+  s += [120, 160, 200].map((x) => arrow(x, 26, x, 60, 'd-muted', 'arrm')).join('') + t(160, 18, 'שאיבה: חשמל או אור', 'd-text-accent');
+  s += t(160, 150, 'הגבר בהלוך-חזור > הפסדים במראות = סף הלייזר', 'd-text');
+  return svg(320, 158, s, 'laser cavity');
+}
+
+// pulse trains: continuous wave, Q-switched (ns, high peak) and mode-locked (fs–ps, fast train)
+export function pulseTrain() {
+  const x0 = 96, W = 216;
+  let s = t(88, 36, 'CW', 'd-text', 'end') + line(x0, 30, x0 + W, 30, 'd-curve') + line(x0, 44, x0 + W, 44, 'd-muted');
+  s += t(88, 96, 'Q-switch', 'd-text', 'end') + line(x0, 104, x0 + W, 104, 'd-muted');
+  [120, 204, 288].forEach((x) => (s += `<path d="M${x - 8},104 Q${x},${50} ${x + 8},104" class="d-curve" fill="none"/>`));
+  s += t(204, 120, 'פולסים של ננו-שניות, הספק שיא גבוה', 'd-text-accent');
+  s += t(88, 160, 'Mode-lock', 'd-text', 'end') + line(x0, 166, x0 + W, 166, 'd-muted');
+  for (let x = x0 + 6; x < x0 + W; x += 12) s += line(x, 166, x, 136, 'd-curve');
+  s += t(204, 182, 'פמטו/פיקו-שניות, רכבת צפופה', 'd-text-accent');
+  return svg(320, 190, s, 'laser pulse regimes');
+}
+
+// Gaussian beam around its waist: w(z) = w0·√(1 + (z/zR)²), with zR and the far-field angle
+export function gaussianBeam() {
+  const cx = 160, cy = 80, w0 = 12, zR = 50, sc = 1;
+  let up = '', dn = '';
+  for (let z = -140; z <= 140; z += 4) { const w = w0 * Math.sqrt(1 + (z / zR) ** 2); up += `${z === -140 ? 'M' : 'L'}${cx + z * sc},${(cy - w).toFixed(1)} `; dn += `${z === -140 ? 'M' : 'L'}${cx + z * sc},${(cy + w).toFixed(1)} `; }
+  let s = `<path d="${up}" class="d-curve" fill="none"/><path d="${dn}" class="d-curve" fill="none"/>` + line(20, cy, 300, cy, 'd-muted', 'stroke-dasharray="3 3"');
+  s += line(cx, cy, cx, cy - w0, 'd-load') + t(cx + 4, cy - 2, 'w₀', 'd-text-load', 'start');
+  s += line(cx - zR, cy - 40, cx - zR, cy + 40, 'd-muted', 'stroke-dasharray="2 3"') + line(cx + zR, cy - 40, cx + zR, cy + 40, 'd-muted', 'stroke-dasharray="2 3"');
+  s += t(cx, cy + 56, '2z_R: עומק המוקד', 'd-text-accent') + t(cx + zR, cy - 44, '√2·w₀', 'd-text');
+  s += line(cx, cy, 300, cy - (w0 * 140) / zR, 'd-muted', 'stroke-dasharray="4 3"') + t(286, 30, 'θ', 'd-text-accent');
+  s += t(160, 152, 'מותן קטן = התבדרות גדולה ועומק מוקד קטן', 'd-text');
+  return svg(320, 160, s, 'Gaussian beam');
+}
+
 // closed loop: setpoint → Σ → PID → actuator → plant → sensor back to Σ
 export function pidLoop(opts = {}) {
   const lab = opts.labels || ['יעד r', 'בקר PID', 'מפעיל', 'מערכת', 'חיישן'];
@@ -1919,7 +1959,7 @@ export const registry = {
   turning, milling, sheetBend, moldPart, amLayers, costCurves, cpkCurve, npiFlow, fishbone,
   massSpringDamper, freeResponse, resonanceCurve, transmissibilityCurve, unbalanceRotor, inertiaShapes, brakingGraph, psdPlot,
   barElements, meshRefine, convergencePlot, singularity, symmetryModel, modeShapes, dofCube, projectionSymbols, featureTree,
-  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector, bodeMargins, cascadeLoop, trapProfile, thinLens, bandGap, mosfetSection, waferDies,
+  pidLoop, semColumn, vacuumChain, brightDark, michelson, troubleshootFlow, stepResponse, vModel, launcherErector, bodeMargins, cascadeLoop, trapProfile, thinLens, bandGap, mosfetSection, waferDies, laserCavity, pulseTrain, gaussianBeam,
 };
 
 // content uses {fn:'beam', args:['ss-udl',{diagrams:true}]}

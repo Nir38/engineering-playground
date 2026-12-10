@@ -50,4 +50,18 @@ export function opticsSemiChecks(check, near) {
     const v2 = varOf(0.2), v8 = varOf(0.8);
     check('ct-r2r: λ = 0.8 passes more noise than λ = 0.2, and both match 2/(2−λ)', v8 > v2 && near(v2, 2 / 1.8, 0.04) && near(v8, 2 / 1.2, 0.04), `${v2} ${v8}`);
   }
+
+  {
+    const c = 3e8, L = Math.log, S = Math.sqrt, P = Math.PI;
+    check('op-laser: threshold gain, quantum defect, slope output', near(L(1 / 0.98) / 0.2, 0.101, 0.01) && near(1 - 808 / 1064, 0.24, 0.01) && near(0.4 * 8, 3.2, 1e-9));
+    check('op-lz-cavity: FSR, peak/average power, bandwidth', near(c / 0.6, 5e8, 1e-6) && near(1e-2 / 1e-8, 1e6, 1e-9) && near(1e-2 * 1e4, 100, 1e-9) && near(0.441 / 1e-13, 4.41e12, 1e-6) && near(c / 3, 1e8, 1e-6));
+    const eV = (nm) => 1239.84 / nm;
+    check('op-lz-types: harmonics and photon energies', near(1064 / 2, 532, 1e-9) && near(1064 / 3, 354.7, 1e-3) && near(1064 / 4, 266, 1e-9) && near(eV(1064), 1.17, 0.01) && near(eV(532), 2.33, 0.01) && near(eV(354.7), 3.50, 0.01) && near(eV(266), 4.66, 0.01) && near(1 / (1 / 1064 + 1 / 532), 354.7, 1e-3));
+    const zr = (w, l) => P * w * w / l;
+    check('op-lz-beam: Rayleigh length, focus and depth with an expander', near(zr(0.5e-3, 633e-9), 1.24, 0.01) && near(2 * zr(40.3e-6, 633e-9), 0.016, 0.03) && near(2 * zr(10e-6, 633e-9), 1e-3, 0.03) && near(100 / 25, 4, 1e-9));
+    check('op-lz-matter: fluence and thermal diffusion length', near(P * 0.0025 ** 2, 1.96e-5, 0.01) && near(1e-3 / (P * 0.0025 ** 2), 51, 0.01) && near(2 * S(0.8e-8), 1.8e-4, 0.01) && near(2 * S(0.8e-13), 5.7e-7, 0.01));
+    const mpe = 1.8 * 0.25 ** 0.75 / 0.25, H0 = 1 / (P * 0.35 ** 2);
+    check('op-lz-safety: MPE, exposure, OD and NOHD', near(mpe, 2.55, 0.01) && near(H0, 2.6, 0.01) && near(Math.log10(2600 / 2.55), 3.0, 0.01) && near((S(4 / (P * 25.5)) - 0.002) / 0.001, 221, 0.02));
+    check('op-lz-sense: time of flight, triangulation, Doppler and averaging', near(2 * 0.15 / c, 1e-9, 1e-6) && near(2e-3 / c, 6.7e-12, 0.01) && near(200 * Math.sin(70 * P / 180), 188, 0.01) && near(188 * 50 / 1000, 9.4, 0.01) && near(0.2 / 633e-9, 316e3, 0.01) && 2 ** 6 === 64 && 2 ** 4 === 16);
+  }
 }
