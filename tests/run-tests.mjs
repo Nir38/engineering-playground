@@ -81,6 +81,7 @@ import { thermalChecks } from './beam-thermal-cases.mjs';
 import { controlChecks } from './control-cases.mjs';
 import { prepChecks } from './prep-cases.mjs';
 import { opticsSemiChecks } from './optics-semi-cases.mjs';
+import { labsChecks } from './labs-cases.mjs';
 import { srsChecks } from './srs-cases.mjs';
 import { fairnessChecks } from './fairness-cases.mjs';
 
@@ -716,6 +717,7 @@ thermalChecks(check, near);
 controlChecks(check, near);
 prepChecks(check, near, katex);
 opticsSemiChecks(check, near);
+labsChecks(check, near);
 srsChecks(check);
 fairnessChecks(check);
 

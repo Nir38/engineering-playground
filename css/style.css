@@ -553,3 +553,5 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 .tabbar a { font-size: .7rem; }
 .sources li, .pg-table.terms td { overflow-wrap: anywhere; }
 .hero .btn:not(.primary) { color: var(--text); }
+/* labs: chip labels mixing Latin units and Hebrew read in their own direction */
+.lbC .chip { unicode-bidi: plaintext; }
