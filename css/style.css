@@ -560,3 +560,30 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 .update-bar span { flex: 1; font-weight: 600; }
 .update-bar .btn { padding: 8px 12px; min-height: 0; }
 .update-bar .btn.ghost { background: transparent; border: none; color: var(--muted); padding: 8px; }
+/* home: domain tiles, two per row */
+.dom-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dom-tile { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); color: var(--text); text-decoration: none; min-height: 112px; }
+.dom-tile .dt-icon { font-size: 1.6rem; line-height: 1; }
+.dom-tile b { font-size: .95rem; line-height: 1.25; flex: 1; }
+.dom-tile .dt-meta { font-size: .75rem; color: var(--muted); }
+.dom-tile .bar { margin: 2px 0 0; }
+/* progress: one collapsible card per domain */
+.prog-sum { margin-bottom: 12px; }
+.prog-dom { padding: 0; }
+.prog-dom summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.prog-dom summary::-webkit-details-marker { display: none; }
+.prog-dom summary .grow { display: flex; flex-direction: column; gap: 2px; }
+.prog-dom .pd-icon { font-size: 1.4rem; }
+.prog-dom .chev { transition: transform .2s; }
+.prog-dom[open] .chev { transform: rotate(-90deg); }
+.prog-dom[open] summary { border-bottom: 1px solid var(--border); }
+.prog-dom .prog-line { margin: 10px 16px; }
+.prog-dom .prog-line:last-child { margin-bottom: 14px; }
+/* playground header v3: categories in one scrolling row, tools in two scrolling rows */
+.pg-cats { display: flex; overflow-x: auto; scrollbar-width: none; gap: 6px; margin: 0 -16px 8px; padding: 2px 16px; scroll-padding-inline: 16px; }
+.pg-cats::-webkit-scrollbar, .pg-head .pg-modes::-webkit-scrollbar { display: none; }
+.pg-cat { flex: 0 0 auto; white-space: nowrap; min-height: 38px; padding: 0 14px; border-radius: 999px; font-size: .88rem; }
+.pg-head .pg-modes, .pg-head .pg-modes[data-n] { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-template-columns: none; grid-auto-columns: max-content; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+.pg-head .pg-modes[data-n="1"], .pg-head .pg-modes[data-n="2"], .pg-head .pg-modes[data-n="3"], .pg-head .pg-modes[data-n="4"] { grid-template-rows: auto; grid-auto-columns: 1fr; }
+.pg-head .pg-mode { padding: 2px 12px; min-height: 38px; }
+.pg-head .pg-modes-hint { font-size: .72rem; color: var(--muted); margin: 4px 2px 0; }

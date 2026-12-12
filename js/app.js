@@ -9,7 +9,7 @@ import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.j
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
 import { tracks } from '../data/prep/index.js';
 
-const APP_VERSION = '3.68.0';
+const APP_VERSION = '3.69.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
@@ -160,8 +160,8 @@ function home() {
     <button class="list-item ${mistakes ? '' : 'disabled'}" style="width:100%" id="mistakes" ${mistakes ? '' : 'disabled'}><span class="emoji">🔁</span><div class="grow" style="text-align:start"><b>חזרה מרווחת</b><div class="muted small">${mistakes ? `${mistakes} שאלות לחזרה היום${dueTotal() > mistakes ? ` (ועוד ${dueTotal() - mistakes} ממתינות)` : ''}` : 'אין שאלות לחזרה היום. כל תשובה נכונה דוחה את החזרה (1, 3, 7, 21, 60 ימים)'}</div></div><span class="chev">‹</span></button>
     ${Object.keys(state.marks).length ? `<button class="list-item" style="width:100%" id="marked"><span class="emoji">⭐</span><div class="grow" style="text-align:start"><b>שאלות שסימנתי</b><div class="muted small">${Object.keys(state.marks).length} שאלות</div></div><span class="chev">‹</span></button>` : ''}
     ${prepCards()}
-    <div class="section-title">תחומים</div>
-    ${domainList()}
+    <div class="section-title">תחומים <a class="small" href="#/learn" style="float:left;font-weight:600">לכל התחומים ‹</a></div>
+    ${domainTiles()}
     <p class="muted small" style="text-align:center;margin-top:24px">גרסה ${APP_VERSION} · עובד גם בלי אינטרנט</p>`;
   $('#quick10').onclick = () => startQuiz({ subs: Object.keys(SUB), count: 10, mode: 'quiz', diff: 0 });
   $('#trivia').onclick = () => startQuiz({ subs: Object.keys(SUB), count: 10, mode: 'trivia', diff: 0 });
@@ -187,6 +187,14 @@ function domainList() {
     return `<a class="list-item" href="#/learn/${d.id}"><span class="emoji">${d.icon}</span><div class="grow"><b>${esc(d.title)}</b><div class="muted small">${esc(d.summary)}</div>
       <div class="bar" style="margin-top:6px"><i style="width:${(100 * seen) / d.subtopics.length}%"></i></div></div><span class="badge accent">${seen}/${d.subtopics.length}</span></a>`;
   }).join('');
+}
+
+// home: the same domains as compact tiles (icon, title, progress), two per row
+function domainTiles() {
+  return `<div class="dom-tiles">${DOMAINS.filter((d) => !d.soon).map((d) => {
+    const seen = d.subtopics.filter((s) => state.seen[s.id]).length, n = d.subtopics.length;
+    return `<a class="dom-tile" href="#/learn/${d.id}"><span class="dt-icon">${d.icon}</span><b>${esc(d.title)}</b><span class="dt-meta">${seen ? `${seen}/${n} נלמדו` : `${n} נושאים`}</span><span class="bar"><i style="width:${(100 * seen) / n}%"></i></span></a>`;
+  }).join('')}</div>`;
 }
 
 // ---------------- views: learn ----------------
@@ -649,14 +657,26 @@ function reportSheet(q) {
 // ---------------- progress ----------------
 function progressView() {
   setTitle('התקדמות');
-  const rows = GROUPS.map((d) => `<div class="card"><h3>${d.icon} ${d.track ? `הכנה לראיון: ${esc(d.title)}` : esc(d.title)}</h3>${d.subtopics.map((s) => {
-    const st = subStats(s.id); const p = pct(st.right, st.wrong);
-    return `<div style="margin:10px 0"><div class="row small"><span class="grow">${esc(s.title)}</span><span class="muted">${p === null ? 'לא תורגל' : `${p}% · ${st.right + st.wrong} שאלות`}</span></div>
+  let allR = 0, allW = 0, allSeen = 0, allN = 0;
+  const rows = GROUPS.map((d) => {
+    let r = 0, w = 0, practiced = 0;
+    const lines = d.subtopics.map((s) => {
+      const st = subStats(s.id); const p = pct(st.right, st.wrong);
+      r += st.right; w += st.wrong; if (p !== null) practiced++;
+      if (state.seen[s.id]) allSeen++;
+      return `<div class="prog-line"><div class="row small"><span class="grow">${esc(s.title)}</span><span class="muted">${p === null ? 'לא תורגל' : `${p}% · ${st.right + st.wrong} תשובות`}</span></div>
       <div class="bar ${p === null ? '' : p >= 60 ? 'good' : 'bad'}"><i style="width:${p || 0}%"></i></div></div>`;
-  }).join('')}</div>`).join('');
+    }).join('');
+    allR += r; allW += w; allN += d.subtopics.length;
+    const p = pct(r, w);
+    return `<details class="card prog-dom" ${practiced ? 'open' : ''}><summary><span class="pd-icon">${d.icon}</span><span class="grow"><b>${d.track ? `הכנה לראיון: ${esc(d.title)}` : esc(d.title)}</b><span class="muted small">${practiced ? `תורגלו ${practiced} מתוך ${d.subtopics.length} נושאים` : `${d.subtopics.length} נושאים, עוד לא תורגלו`}</span></span>${p === null ? '' : `<span class="badge ${p >= 60 ? 'ok' : ''}">${p}%</span>`}<span class="chev">‹</span></summary>${lines}</details>`;
+  }).join('');
+  const allP = pct(allR, allW);
+  const summary = `<div class="stat-grid"><div class="stat"><b>${allR + allW}</b><span>תשובות</span></div><div class="stat"><b>${allP === null ? '—' : `${allP}%`}</b><span>הצלחה</span></div><div class="stat"><b>${allSeen}/${allN}</b><span>נושאים נלמדו</span></div></div>
+    <p class="muted small" style="margin:10px 0 0;text-align:center">לחץ על תחום כדי לראות את הנושאים שלו. תחומים שתרגלת פתוחים.</p></div>`;
   const hist = state.history.slice(0, 10).map((h) => `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="grow">${h.date.slice(0, 10)} · ${{ quiz: 'בוחן', trivia: 'טריוויה', mistakes: 'חזרה', marked: 'מסומנות' }[h.mode] || ''}</span><b>${Math.round((10 * h.right) / h.total)}/10</b><span class="muted">(${h.right}/${h.total})</span></div>`).join('');
   view.innerHTML = `${quizBanner()}
-    ${rows}
+    ${summary}${rows}
     <div class="card"><h3>בחנים אחרונים</h3>${hist || '<p class="muted small">עוד לא עשית בוחן.</p>'}</div>
     <div class="card"><h3>דיווחי טעויות (${state.reports.length})</h3>
       <p class="muted small">מעתיקים את הדיווחים ומדביקים בשיחה עם המנהל במחשב. הוא יבדוק, יתקן ויעדכן את האפליקציה.</p>
