@@ -587,3 +587,7 @@ text.pg-fbad { fill: var(--bad); stroke: var(--surface); stroke-width: 3px; }
 .pg-head .pg-modes[data-n="1"], .pg-head .pg-modes[data-n="2"], .pg-head .pg-modes[data-n="3"], .pg-head .pg-modes[data-n="4"] { grid-template-rows: auto; grid-auto-columns: 1fr; }
 .pg-head .pg-mode { padding: 2px 12px; min-height: 38px; }
 .pg-head .pg-modes-hint { font-size: .72rem; color: var(--muted); margin: 4px 2px 0; }
+.pg-trivia .pt-ico { font-size: 1.6rem; }
+.pg-trivia .btn-row { margin-top: 10px; }
+.pg-find { width: 100%; box-sizing: border-box; min-height: 40px; margin: 0 0 8px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; }
+.pg-find:focus { outline: none; border-color: var(--accent); }

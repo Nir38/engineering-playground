@@ -8,8 +8,9 @@ import { loadSaved, makeSceneQuestion } from './scenes.js';
 import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.js';
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
 import { tracks } from '../data/prep/index.js';
+import { playSets } from '../data/playtrivia.js';
 
-const APP_VERSION = '3.69.0';
+const APP_VERSION = '3.70.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
@@ -20,6 +21,12 @@ PREP.forEach((d) => d.subtopics.forEach((s) => (SUB[s.id] = { sub: s, domain: d 
 const GROUPS = [...READY, ...PREP]; // everything that has lessons and questions
 // questions saved from the playground (js/scenes.js): one pseudo-subtopic
 SUB['pg-mine'] = { sub: { id: 'pg-mine', title: 'השאלות שלי (מגרש המשחקים)', questions: [], generators: [] }, domain: { id: 'play', title: 'מגרש המשחקים', icon: '🏗️' } };
+// quick questions about the playground topics (data/playtrivia.js): no lessons, the feedback opens the playground tool
+const PLAY_DOMAIN = { id: 'play', title: 'מגרש המשחקים', icon: '🏗️' };
+playSets.forEach((ps) => (SUB[ps.id] = { sub: { id: ps.id, title: `${ps.icon} ${ps.title}`, questions: ps.questions, generators: [] }, domain: PLAY_DOMAIN }));
+const PLAY_IDS = playSets.map((ps) => ps.id);
+// a link that opens a playground tool remembers the tool before the route changes
+document.addEventListener('click', (e) => { const a = e.target.closest('a[data-play]'); if (a) { try { localStorage.setItem('mh-pg-mode', a.dataset.play); } catch (err) { /* ignore */ } } });
 
 // ---------------- storage (wrapped: storage can be blocked) ----------------
 const KEY = 'mh-state-v1';
@@ -113,7 +120,7 @@ const routes = [
   [/^#\/search$/, searchView, 'learn'],
   [/^#\/prep$/, prepHome, 'prep'],
   [/^#\/prep\/([\w-]+)$/, prepTrack, 'prep'],
-  [/^#\/play$/, () => renderPlayground(view, { setTitle, toast, practice: () => startQuiz({ subs: ['pg-mine'], count: 10, mode: 'quiz', diff: 0 }) }), 'play'],
+  [/^#\/play$/, () => renderPlayground(view, { setTitle, toast, practice: () => startQuiz({ subs: ['pg-mine'], count: 10, mode: 'quiz', diff: 0 }), trivia: (cat) => startQuiz({ subs: cat && SUB[`pt-${cat}`] ? [`pt-${cat}`] : PLAY_IDS, count: 10, mode: 'trivia', diff: 0 }) }), 'play'],
 ];
 function router() {
   const h = location.hash || '#/';
@@ -388,7 +395,8 @@ function quizBuilder() {
     <div class="card"><div class="row"><h3 class="grow">נושאים</h3><button class="link-btn" id="selAll">בחר הכל</button></div>
       ${GROUPS.map((d) => `<details class="domain-pick" ${d.track ? '' : 'open'}><summary>${d.icon} ${d.track ? `הכנה לראיון: ${esc(d.title)}` : esc(d.title)}</summary>
         ${d.subtopics.map((s) => `<label class="check-row"><input type="checkbox" value="${s.id}" ${builder.subs.has(s.id) ? 'checked' : ''}><span class="grow">${esc(s.title)}</span>${pctBadge(s.id)}</label>`).join('')}</details>`).join('')}
-      ${loadSaved().length ? `<details class="domain-pick" open><summary>🏗️ מגרש המשחקים</summary><label class="check-row"><input type="checkbox" value="pg-mine" ${builder.subs.has('pg-mine') ? 'checked' : ''}><span class="grow">השאלות שלי (${loadSaved().length})</span>${pctBadge('pg-mine')}</label></details>` : ''}
+      <details class="domain-pick"><summary>🏗️ מגרש המשחקים</summary>${loadSaved().length ? `<label class="check-row"><input type="checkbox" value="pg-mine" ${builder.subs.has('pg-mine') ? 'checked' : ''}><span class="grow">השאלות שלי (${loadSaved().length})</span>${pctBadge('pg-mine')}</label>` : ''}
+        ${playSets.map((ps) => `<label class="check-row"><input type="checkbox" value="${ps.id}" ${builder.subs.has(ps.id) ? 'checked' : ''}><span class="grow">${ps.icon} שאלות מהירות: ${esc(ps.title)}</span>${pctBadge(ps.id)}</label>`).join('')}</details>
       ${DOMAINS.filter((d) => d.soon).length ? `<p class="muted small">עוד ${DOMAINS.filter((d) => d.soon).length} תחומים יתווספו בהמשך.</p>` : ''}</div>
     <div class="card"><h3>מספר שאלות</h3><div class="chips" id="counts">${[5, 10, 20, 30].map((n) => `<button class="chip" data-v="${n}" aria-pressed="${builder.count === n}">${n}</button>`).join('')}</div>
       <h3 style="margin-top:14px">רמת קושי</h3><div class="chips" id="diffs">${[[0, 'הכל'], [1, 'בסיס'], [2, 'בינוני'], [3, 'מתקדם']].map(([v, l]) => `<button class="chip" data-v="${v}" aria-pressed="${builder.diff === v}">${l}</button>`).join('')}</div></div>
@@ -583,7 +591,7 @@ function showAnswered(q, ok, detail) {
   $('#fb').insertAdjacentHTML('beforeend', fb + contextBox(q));
   const { domain } = SUB[q.sub];
   $('#after').innerHTML = `<button class="btn primary block" id="nextQ">${quiz.i + 1 < quiz.items.length ? 'לשאלה הבאה' : 'לסיכום'}</button>
-    <div class="btn-row"><a class="btn" href="${domain.id === 'play' ? '#/play' : `#/learn/${domain.id}/${q.sub}`}">${domain.id === 'play' ? '🏗️ למגרש' : '📖 לחומר'}</a><button class="btn" id="mark" aria-pressed="${!!state.marks[q.id]}">${state.marks[q.id] ? '★ מסומנת' : '☆ סמן'}</button><button class="btn" id="report">⚑ דווח</button></div>`;
+    <div class="btn-row"><a class="btn" href="${domain.id === 'play' ? '#/play' : `#/learn/${domain.id}/${q.sub}`}" ${q.play ? `data-play="${q.play}"` : ''}>${domain.id === 'play' ? '🏗️ למגרש' : '📖 לחומר'}</a><button class="btn" id="mark" aria-pressed="${!!state.marks[q.id]}">${state.marks[q.id] ? '★ מסומנת' : '☆ סמן'}</button><button class="btn" id="report">⚑ דווח</button></div>`;
   $('#nextQ').onclick = () => { quiz.i++; saveQuiz(); quizRun(); window.scrollTo(0, 0); };
   $('#mark').onclick = () => {
     if (state.marks[q.id]) delete state.marks[q.id]; else state.marks[q.id] = { sub: q.sub, date: new Date().toISOString().slice(0, 10) };
