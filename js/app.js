@@ -9,7 +9,7 @@ import { pickInterview, limitFor, grade, INTERVIEW_DOMAINS } from './interview.j
 import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LIMIT } from './srs.js';
 import { tracks } from '../data/prep/index.js';
 
-const APP_VERSION = '3.67.0';
+const APP_VERSION = '3.68.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
@@ -210,6 +210,36 @@ function domainView(id) {
     }).join('')}`;
   $('#quizAll').onclick = () => startQuiz({ subs: d.subtopics.map((s) => s.id), count: 10, mode: 'quiz', diff: 0 });
 }
+// lessons with a matching playground lab: [mode, what to try there]
+const LESSON_LAB = {
+  'ct-loop': ['pid', 'בקר PID על במה, תנור או מסה-קפיץ: סגור את החוג וראה מה משתנה.'],
+  'ct-pid': ['pid', 'הזז את Kp, Ki ו-Kd וראה מה כל אות עושה לתגובה.'],
+  'ct-response': ['poles', 'שנה ζ ו-ωn וראה את החריגה וזמן ההתייצבות זזים יחד עם הקטבים.'],
+  'ct-tuning': ['pid', 'נסה כיול Ziegler–Nichols במגרש ה-PID, ואחר כך שפר ידנית.'],
+  'ct-practical': ['pid', 'הפעל רוויה, רעש, מסנן ו-feedforward בבקר ה-PID.'],
+  'ct-model': ['poles', 'הוסף קוטב שלישי וראה מתי הוא משנה את התגובה.'],
+  'ct-freq': ['pid', 'פתח את כרטיס בודה בבקר ה-PID והוסף השהיה: שולי הפאזה נעלמים.'],
+  'ct-stability': ['poles', 'הזז את הקטבים במישור s וראה את הקשר בין המיקום ליציבות.'],
+  'ct-digital': ['digital', 'הגדל את זמן הדגימה והוסף השהיית חישוב, וראה את גבול היציבות של Kp יורד.'],
+  'ct-motion': ['motion', 'השווה טרפז מול פרופיל S, וראה את הרטט שנשאר במבנה.'],
+  'ct-r2r': ['r2r', 'בחר λ, הוסף זחילה וקפיצה, וראה את הפשרה בין רעש לתגובה.'],
+  'ct-semi': ['r2r', 'בקרת EWMA על רצף פרוסות, כמו במפעל.'],
+  'op-geo': ['lens', 'עדשה דקה עם מעקב שלוש קרניים.'],
+  'op-imaging': ['lens', 'הזז את העצם וראה מתי הדמות ממשית ומתי מדומה.'],
+  'op-interf': ['interf', 'אינטרפרומטר מיכלסון: הזז מראה וספור פסים.'],
+  'op-laser': ['gbeam', 'מקד קרן לייזר: קוטר נקודה מול עומק מוקד.'],
+  'op-lz-cavity': ['lproc', 'שנה אורך פולס וקצב חזרה, וראה את הספק השיא.'],
+  'op-lz-beam': ['gbeam', 'שנה אורך גל, מוקד, קוטר קרן ו-M².'],
+  'op-lz-matter': ['lproc', 'פלואנס מול סף ההסרה, ואזור מושפע חום בפולסים ארוכים וקצרים.'],
+  'op-lz-safety': ['lsafe', 'חשב MPE, OD למשקפי מגן ו-NOHD.'],
+  'op-lz-sense': ['interf', 'מדידת הזזה באינטרפרומטר, מספירת פסים ועד ננומטרים.'],
+  'sm-bands': ['diode', 'דיודה מסיליקון, שוטקי ו-LED: פער אנרגיה שונה, מתח הולכה שונה.'],
+  'sm-pn': ['diode', 'עקומת I-V, קו עומס והשפעת הטמפרטורה.'],
+  'sm-mos': ['mosfet', 'קטעון, אזור ליניארי ורוויה על עקומות הטרנזיסטור.'],
+  'sm-litho': ['litho', 'אורך גל, NA ו-k₁: רזולוציה מול עומק מוקד.'],
+  'sm-yield': ['yield', 'פרוסה עם פגמים אקראיים: שבב גדול, תשואה נמוכה.'],
+  'sm-process': ['sem', 'מיקרוסקופ אלקטרונים: איך בודקים את מה שבנינו.'],
+};
 function lessonView(did, sid) {
   const entry = SUB[sid];
   if (entry && !entry.sub.lesson) return (location.hash = '#/play'); // playground questions have no lesson
@@ -228,6 +258,7 @@ function lessonView(did, sid) {
     ${L.example ? `<div class="card"><h3>✍️ דוגמה פתורה</h3><p class="lesson-text">${rich(L.example.q)}</p>${diagramHtml(L.example.diagram)}
       <div class="steps" id="steps"></div>
       <div class="btn-row"><button class="btn" id="nextStep">הצעד הבא</button><button class="btn" id="allSteps">הצג הכל</button></div></div>` : ''}
+    ${LESSON_LAB[s.id] ? `<div class="card try-lab"><h3>🧪 נסה בעצמך</h3><p class="small muted">${esc(LESSON_LAB[s.id][1])}</p><button class="btn primary" data-play="${LESSON_LAB[s.id][0]}">פתח במגרש המשחקים</button></div>` : ''}
     <div class="card lesson-text"><h3>🔧 השלכות מעשיות</h3><ul>${L.implications.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
     ${L.tip ? `<div class="card prep-tip lesson-text"><h3>🎤 בראיון</h3><p>${rich(L.tip)}</p></div>` : ''}
     <div class="card"><h3>📚 מקורות</h3><ul class="sources">${L.sources.map((x) => `<li>${rich(x)}</li>`).join('')}</ul></div>
@@ -245,6 +276,7 @@ function lessonView(did, sid) {
     $('#allSteps').onclick = () => show(99);
   }
   $('#practice').onclick = () => startQuiz({ subs: [s.id], count: Math.min(10, nQ + 4), mode: 'quiz', diff: 0 });
+  view.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('mh-pg-mode', b.dataset.play); } catch (e) { /* ignore */ } location.hash = '#/play'; }));
   mathify();
 }
 function neighborLinks(d, s) {
@@ -637,7 +669,7 @@ function progressView() {
   $('#copyRep').onclick = () => copy('דיווחי טעויות ממגרש הנדסה:\n' + state.reports.map((r, i) => `${i + 1}. [${r.id} · ${r.sub}] ${r.q}\n   תשובה באפליקציה: ${r.answer}\n   הערה: ${r.note || '(אין)'}`).join('\n'), 'הועתק. הדבק בשיחה עם המנהל.');
   $('#clearRep').onclick = () => { if (confirm('למחוק את כל הדיווחים?')) { state.reports = []; save(); progressView(); } };
   // backup as a file: progress plus the playground scenes and saved questions
-  const BACKUP_KEYS = ['mh-pg-saved-v1', 'mh-pg-v1', 'mh-pg-pul-v1', 'mh-pg-truss-v1', 'mh-pg-fluid-v1', 'mh-pg-vib-v1', 'mh-pg-fbd-v1', 'mh-pg-air-v1', 'mh-pg-tunnel-v1', 'mh-pg-mohr-v1', 'mh-pg-tol-v1', 'mh-pg-fat-v1', 'mh-pg-buck-v1', 'mh-pg-moody-v1', 'mh-pg-hunt-v1', 'mh-pg-kt-v1', 'mh-pg-bolt-v1', 'mh-pg-gears-v1', 'mh-pg-springs-v1', 'mh-pg-shaft-v1', 'mh-pg-fec-v1', 'mh-pg-tensile-v1', 'mh-pg-hard-v1', 'mh-pg-gdt-v1', 'mh-pg-bearing-v1', 'mh-pg-vessel-v1', 'mh-pg-heat-v1', 'mh-pg-weld-v1', 'mh-pg-fea-v1', 'mh-pg-pressfit-v1', 'mh-pg-spc-v1', 'mh-pg-fourbar-v1', 'mh-pg-fmea-v1', 'mh-pg-expand-v1', 'mh-pg-galv-v1', 'mh-pg-gauge-v1', 'mh-pg-cam-v1', 'mh-pg-cool-v1', 'mh-pg-hx-v1', 'mh-pg-hertz-v1', 'mh-pg-belt-v1', 'mh-pg-clutch-v1', 'mh-pg-brayton-v1', 'mh-pg-twist-v1', 'mh-pg-curved-v1', 'mh-pg-fly-v1', 'mh-pg-secant-v1', 'mh-pg-otto-v1', 'mh-pg-screw-v1', 'mh-pg-impact-v1', 'mh-pg-snapfit-v1', 'mh-pg-key-v1', 'mh-pg-whirl-v1', 'mh-pg-sheet-v1', 'mh-pg-molding-v1', 'mh-pg-glue-v1', 'mh-pg-hcyl-v1', 'mh-pg-clevis-v1', 'mh-pg-bgroup-v1', 'mh-pg-crack-v1', 'mh-pg-inertia-v1', 'mh-pg-plate-v1', 'mh-pg-modes-v1', 'mh-pg-dew-v1', 'mh-pg-circ-v1', 'mh-pg-ac-v1', 'mh-pg-trans-v1', 'mh-pg-xfmr-v1', 'mh-pg-3ph-v1', 'mh-pg-home-v1', 'mh-pg-wiring-v1', 'mh-pg-faults-v1', 'mh-pg-motors-v1', 'mh-pg-pump-v1', 'mh-pg-appl-v1', 'mh-pg-pid-v1', 'mh-prep-v1'];
+  const BACKUP_KEYS = ['mh-pg-saved-v1', 'mh-pg-v1', 'mh-pg-pul-v1', 'mh-pg-truss-v1', 'mh-pg-fluid-v1', 'mh-pg-vib-v1', 'mh-pg-fbd-v1', 'mh-pg-air-v1', 'mh-pg-tunnel-v1', 'mh-pg-mohr-v1', 'mh-pg-tol-v1', 'mh-pg-fat-v1', 'mh-pg-buck-v1', 'mh-pg-moody-v1', 'mh-pg-hunt-v1', 'mh-pg-kt-v1', 'mh-pg-bolt-v1', 'mh-pg-gears-v1', 'mh-pg-springs-v1', 'mh-pg-shaft-v1', 'mh-pg-fec-v1', 'mh-pg-tensile-v1', 'mh-pg-hard-v1', 'mh-pg-gdt-v1', 'mh-pg-bearing-v1', 'mh-pg-vessel-v1', 'mh-pg-heat-v1', 'mh-pg-weld-v1', 'mh-pg-fea-v1', 'mh-pg-pressfit-v1', 'mh-pg-spc-v1', 'mh-pg-fourbar-v1', 'mh-pg-fmea-v1', 'mh-pg-expand-v1', 'mh-pg-galv-v1', 'mh-pg-gauge-v1', 'mh-pg-cam-v1', 'mh-pg-cool-v1', 'mh-pg-hx-v1', 'mh-pg-hertz-v1', 'mh-pg-belt-v1', 'mh-pg-clutch-v1', 'mh-pg-brayton-v1', 'mh-pg-twist-v1', 'mh-pg-curved-v1', 'mh-pg-fly-v1', 'mh-pg-secant-v1', 'mh-pg-otto-v1', 'mh-pg-screw-v1', 'mh-pg-impact-v1', 'mh-pg-snapfit-v1', 'mh-pg-key-v1', 'mh-pg-whirl-v1', 'mh-pg-sheet-v1', 'mh-pg-molding-v1', 'mh-pg-glue-v1', 'mh-pg-hcyl-v1', 'mh-pg-clevis-v1', 'mh-pg-bgroup-v1', 'mh-pg-crack-v1', 'mh-pg-inertia-v1', 'mh-pg-plate-v1', 'mh-pg-modes-v1', 'mh-pg-dew-v1', 'mh-pg-circ-v1', 'mh-pg-ac-v1', 'mh-pg-trans-v1', 'mh-pg-xfmr-v1', 'mh-pg-3ph-v1', 'mh-pg-home-v1', 'mh-pg-wiring-v1', 'mh-pg-faults-v1', 'mh-pg-motors-v1', 'mh-pg-pump-v1', 'mh-pg-appl-v1', 'mh-pg-pid-v1', 'mh-pg-poles-v1', 'mh-pg-digital-v1', 'mh-pg-motion-v1', 'mh-pg-r2r-v1', 'mh-pg-lens-v1', 'mh-pg-gbeam-v1', 'mh-pg-lproc-v1', 'mh-pg-lsafe-v1', 'mh-pg-diode-v1', 'mh-pg-mosfet-v1', 'mh-pg-litho-v1', 'mh-pg-yield-v1', 'mh-pg-interf-v1', 'mh-pg-sem-v1', 'mh-prep-v1'];
   $('#exp').onclick = () => {
     const extra = {}; BACKUP_KEYS.forEach((k) => { try { const v = localStorage.getItem(k); if (v) extra[k] = v; } catch (e) { /* ignore */ } });
     const blob = new Blob([JSON.stringify({ app: 'mgrash-handasa', v: APP_VERSION, date: new Date().toISOString(), state, extra })], { type: 'application/json' });
@@ -668,3 +700,34 @@ if (window.katex) boot(); else window.addEventListener('load', boot, { once: tru
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// ---------------- update check ----------------
+// An installed app on a phone is often resumed from memory, not reloaded, so a new release would stay
+// invisible until the app is killed twice. On start and whenever the app comes back to the foreground
+// (at most every 5 minutes) read the version from the server's sw.js; if it differs, offer a reload.
+let lastCheck = 0;
+const verNum = (v) => v.split('.').map(Number).reduce((a, x) => a * 1000 + x, 0);
+async function checkUpdate() {
+  if (location.protocol === 'file:' || !navigator.onLine || Date.now() - lastCheck < 5 * 60 * 1000) return;
+  lastCheck = Date.now();
+  try {
+    const txt = await (await fetch(`sw.js?check=${Date.now()}`, { cache: 'no-store' })).text();
+    const m = txt.match(/VERSION = 'mh-([\d.]+)'/);
+    if (m && verNum(m[1]) > verNum(APP_VERSION)) showUpdate(m[1]);
+  } catch (e) { /* offline or blocked: try again later */ }
+}
+function showUpdate(v) {
+  if (document.querySelector('.update-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'update-bar';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>✨ גרסה חדשה (${v}) מוכנה</span><button class="btn primary">רענן עכשיו</button><button class="btn ghost" aria-label="אחר כך">✕</button>`;
+  bar.querySelector('.primary').addEventListener('click', async () => {
+    try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (e) { /* ignore */ }
+    location.reload();
+  });
+  bar.querySelector('.ghost').addEventListener('click', () => bar.remove());
+  document.body.appendChild(bar);
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });

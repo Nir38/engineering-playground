@@ -178,3 +178,26 @@ export const litho = ({ lambda, NA, k1 = 0.4, k2 = 1 }) => ({ CD: (k1 * lambda) 
 export const diesPerWafer = (d, A) => Math.floor((Math.PI * d * d) / (4 * A) - (Math.PI * d) / Math.sqrt(2 * A));
 export const yieldPoisson = (A, D0) => Math.exp(-A * D0);
 export const yieldMurphy = (A, D0) => { const x = A * D0; return x < 1e-9 ? 1 : ((1 - Math.exp(-x)) / x) ** 2; };
+
+// ---------------- Michelson interferometer ----------------
+// mirror moved by d → optical path change 2d → phase 4πd/λ. I = ½·(1 + V·cos φ)
+export const michelsonI = (d, lam, V = 1) => 0.5 * (1 + V * Math.cos((4 * Math.PI * d) / lam));
+export const fringes = (d, lam) => (2 * d) / lam;
+// fringe visibility for an optical path difference opd and a source coherence length Lc (Gaussian spectrum model)
+export const visibility = (opd, Lc) => Math.exp(-((opd / Lc) ** 2));
+// air refractive-index change per kelvin (≈ −0.93·10⁻⁶ /K) and per hPa (≈ +0.27·10⁻⁶): apparent length error over an air path L
+export const airError = (L, dT, dP = 0) => L * (0.93e-6 * Math.abs(dT) + 0.27e-6 * Math.abs(dP));
+
+// ---------------- electron beam (SEM) ----------------
+// relativistic electron wavelength [m] for accelerating voltage V [V]
+export const lambdaE = (V) => 6.62607015e-34 / Math.sqrt(2 * 9.1093837e-31 * 1.602176634e-19 * V * (1 + (1.602176634e-19 * V) / (2 * 9.1093837e-31 * 299792458 ** 2)));
+// Kanaya–Okayama electron range [µm]: E in keV, A in g/mol, ρ in g/cm³
+export const kanaya = (E, A, Z, rho) => (0.0276 * A * E ** 1.67) / (Z ** 0.89 * rho);
+// probe diameter as the quadrature sum of the source image, diffraction, spherical and chromatic blur.
+// α half-angle [rad], I probe current [A], β brightness at 20 kV [A/(m²·sr)], Cs, Cc [m], dE energy spread [eV]
+export function probeSize({ V, alpha, I, beta20, Cs, Cc, dE }) {
+  const beta = beta20 * (V / 20000);
+  const dg = Math.sqrt((4 * I) / (Math.PI * Math.PI * beta * alpha * alpha));
+  const dd = (1.22 * lambdaE(V)) / alpha, ds = 0.5 * Cs * alpha ** 3, dc = Cc * alpha * (dE / V);
+  return { dg, dd, ds, dc, d: Math.sqrt(dg * dg + dd * dd + ds * ds + dc * dc) };
+}

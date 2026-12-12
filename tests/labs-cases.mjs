@@ -49,4 +49,13 @@ export function labsChecks(check, near) {
   check('labs litho: ArF immersion k1 = 0.3 → 42.9 nm, DOF 106 nm', near(li.CD, 42.9, 0.01) && near(li.DOF, 105.9, 0.01));
   check('labs yield: 300 mm, 100 mm² → 640 gross dies', L.diesPerWafer(300, 100) === 640);
   check('labs yield: Poisson e^(−AD0), Murphy ≥ Poisson', near(L.yieldPoisson(1, 0.1), Math.exp(-0.1), 1e-12) && L.yieldMurphy(2, 0.5) > L.yieldPoisson(2, 0.5) && near(L.yieldMurphy(1e-12, 1), 1, 1e-9));
+
+  check('labs interf: λ/4 mirror move = half a fringe (dark), λ/2 = one fringe', near(L.michelsonI(0.633 / 4, 0.633), 0, 1e-9) || Math.abs(L.michelsonI(0.633 / 4, 0.633)) < 1e-12);
+  check('labs interf: N = 2d/λ', near(L.fringes(0.6328, 0.6328), 2, 1e-12) && near(L.michelsonI(0.6328 / 2, 0.6328), 1, 1e-12));
+  check('labs interf: visibility 1 at zero path difference, e⁻¹ at Lc', near(L.visibility(0, 20), 1, 1e-12) && near(L.visibility(20, 20), Math.exp(-1), 1e-12));
+  check('labs interf: 1 K over 1 m of air ≈ 0.93 µm', near(L.airError(1, 1), 0.93e-6, 1e-9));
+  check('labs sem: electron wavelength 3.70 pm at 100 kV, 12.2 pm at 10 kV', near(L.lambdaE(1e5) * 1e12, 3.701, 0.002) && near(L.lambdaE(1e4) * 1e12, 12.20, 0.002));
+  check('labs sem: Kanaya range shrinks with Z·ρ and grows like E^1.67', L.kanaya(20, 196.97, 79, 19.3) < L.kanaya(20, 28.09, 14, 2.33) && near(L.kanaya(20, 28.09, 14, 2.33) / L.kanaya(10, 28.09, 14, 2.33), 2 ** 1.67, 1e-9));
+  const pp = (a) => L.probeSize({ V: 20000, alpha: a, I: 1e-11, beta20: 1e12, Cs: 2e-3, Cc: 2e-3, dE: 0.5 });
+  check('labs sem: probe size has an optimum aperture (smaller and larger α are worse)', pp(10e-3).d < pp(3e-3).d && pp(10e-3).d < pp(20e-3).d && near(pp(10e-3).ds, 0.5 * 2e-3 * 1e-6, 1e-9));
 }

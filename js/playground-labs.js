@@ -444,5 +444,78 @@ const yieldLab = lab({
   },
 });
 
-export const LABS = { poles, digital, motion, r2r, lens, gbeam, lproc, lsafe, diode, mosfet, litho, yield: yieldLab };
+
+// =====================================================================================
+// 〰 Michelson interferometer: fringes, counting, coherence and air
+const ILAMS = [[633, '633 nm HeNe'], [532, '532 nm'], [1550, '1550 nm']];
+const SRCC = { laser: ['לייזר מיוצב', 2e5], led: ['LED', 20], white: ['אור לבן', 1.5] }; // coherence length [µm]
+const interf = lab({
+  key: 'mh-pg-interf-v1', title: '〰 אינטרפרומטר מיכלסון',
+  intro: 'קרן מתפצלת לשתי זרועות, חוזרת ממראות ומתאחדת. כשמזיזים מראה ב-λ/2, הדרך האופטית משתנה ב-λ ועובר פס אחד שלם (בהיר-כהה-בהיר). כך מודדות במות של מכונות שבבים את המיקום שלהן ברזולוציה של ננומטרים. שחק עם הזזה, הטיה, מקור האור והאוויר.',
+  defaults: () => ({ lam: 633, d: 0.5, tilt: 0.3, src: 'laser', dL: 0, L: 0.5, dT: 0.5 }),
+  controls: (st) => `${chips(ILAMS, st.lam, 'lam')}${chips(Object.entries(SRCC).map(([k, v]) => [k, v[0]]), st.src, 'src')}
+    ${slider('d', 'הזזת המראה הנעה', ltr(`${num(st.d * 1000, 0)} nm`), [0, 3], 0.005, st.d)}
+    ${slider('tilt', 'הטיית מראה', ltr(`${num(st.tilt, 2)} mrad`), [0, 1], 0.01, st.tilt)}
+    ${slider('dL', 'הפרש אורך בין הזרועות', ltr(`${num(st.dL, 1)} µm`), [0, 40], 0.5, st.dL)}
+    <h3 class="pg-h">אוויר בדרך הקרן</h3>${slider('L', 'אורך הדרך באוויר', ltr(`${num(st.L, 2)} m`), [0, 2], 0.05, st.L)}${slider('dT', 'שינוי טמפרטורה', ltr(`${num(st.dT, 2)} K`), [0, 2], 0.05, st.dT)}`,
+  view: (st) => {
+    const lam = st.lam / 1000, Lc = SRCC[st.src][1], V = L.visibility(2 * (st.dL + st.d), Lc); // µm
+    // fringe strip on a 4 mm detector: tilt θ adds 2·θ·x of path across it
+    const W = 360, n = 120, det = 4000; // µm
+    let g = `${svgOpen(W, 92, 'הפסים על הגלאי')}`;
+    for (let i = 0; i < n; i++) { const x = (i / n - 0.5) * det, I = L.michelsonI(st.d + st.tilt * 1e-3 * x, lam, V); g += `<rect x="${((i * W) / n).toFixed(1)}" y="0" width="${(W / n + 0.6).toFixed(1)}" height="70" fill="${st.lam === 532 ? '#16a34a' : st.lam === 633 ? '#dc2626' : '#7c3aed'}" opacity="${(0.06 + 0.94 * I).toFixed(3)}"/>`; }
+    g += `<rect x="0" y="0" width="${W}" height="70" fill="none" stroke="var(--line)"/>` + text(W / 2, 86, 'הגלאי (4 mm)', 'var(--muted)', 'middle', 'pg-tn') + '</svg>';
+    const ds = [], Is = [];
+    for (let i = 0; i <= 300; i++) { const d = (3 * i) / 300; ds.push(d * 1000); Is.push(L.michelsonI(d, lam, L.visibility(2 * (st.dL + d), Lc))); }
+    const stage = `${g}${plot({ xs: ds, series: [{ ys: Is, col: COL.v, label: 'עוצמה בגלאי' }], units: { x: 'nm' }, zero: false, marks: [{ x: st.d * 1000, label: `${num(L.fringes(st.d, lam), 2)} פסים`, col: COL.s }], H: 150 })}`;
+    const spacing = st.tilt > 0 ? lam / (2 * st.tilt * 1e-3) : Infinity, err = L.airError(st.L, st.dT) * 1e9; // µm, nm
+    const tips = [`כל פס = ${ltr(`λ/2 = ${num((lam * 1000) / 2, 1)} nm`)} של תזוזה. ספירת פסים לבדה נותנת רזולוציה של ${ltr('λ/2')}, אבל אלקטרוניקה שמודדת את הפאזה (שני גלאים ב-90°, "קוודרטורה") מחלקת כל פס לאלפי חלקים: רזולוציה תת-ננומטרית.`];
+    tips.push(st.tilt > 0 ? `הטיה של ${ltr(`${num(st.tilt, 2)} mrad`)} יוצרת פסים ישרים במרווח ${ltr(`λ/(2θ) = ${spacing >= 1000 ? `${num(spacing / 1000, 2)} mm` : `${num(spacing, 0)} µm`}`)}. לכן היישור של אינטרפרומטר קריטי: הטיה גדולה מדי מטשטשת את האות על גלאי גדול.` : 'בלי הטיה כל הגלאי בהיר או כהה ביחד: זה מצב העבודה של מדידת מרחק.');
+    if (V < 0.5) tips.push(`הפרש הדרכים (${ltr(`${num(2 * (st.dL + st.d), 1)} µm`)}) גדול ביחס לאורך הקוהרנטיות של המקור (${ltr(`~${num(Lc, 1)} µm`)}): הפסים נעלמים. לכן מודדים מרחקים רק עם לייזר יציב, ואור לבן משמש דווקא לזיהוי "אפס" מדויק (white-light interferometry, למשל במדידת פרופיל פני שטח).`);
+    if (err > 1) tips.push(`האוויר: מקדם השבירה משתנה בכ-${ltr('10⁻⁶')} לכל מעלה. שינוי של ${ltr(`${num(st.dT, 2)} K`)} על ${ltr(`${num(st.L, 2)} m`)} של אוויר נראה כמו תזוזה של ${ltr(`${num(err, 0)} nm`)}. לכן במות מדויקות עובדות בתא עם בקרת טמפרטורה של אלפיות מעלה, מתקנות לפי חיישני לחץ וטמפרטורה, או עוברות לסרגלים אופטיים (encoders).`);
+    const res = `${kv([['פסים שעברו', ltr(num(L.fringes(st.d, lam), 2))], ['פאזה', ltr(`${num(((4 * Math.PI * st.d) / lam) % (2 * Math.PI), 2)} rad`)], ['ניגודיות V', ltr(num(V, 3))], ['מרווח פסים', ltr(Number.isFinite(spacing) ? (spacing >= 1000 ? `${num(spacing / 1000, 2)} mm` : `${num(spacing, 0)} µm`) : '∞')], ['שגיאת אוויר', ltr(`${num(err, 1)} nm`)]])}${tips.map(tip).join('')}
+      <p class="small"><b>נוסחאות:</b> ${ltr('φ = 4πd/λ')}, ${ltr('I = ½·(1 + V·cos φ)')}, ${ltr('N = 2d/λ')}. הניגודיות כאן מקורבת כ-${ltr('V = e^(−(OPD/Lc)²)')}.</p>`;
+    return { stage, res };
+  },
+});
+
+// =====================================================================================
+// 🔬 SEM: probe size vs aperture, interaction volume vs energy
+const SEMMAT = { c: ['פחמן', 12.01, 6, 2.2], si: ['סיליקון', 28.09, 14, 2.33], cu: ['נחושת', 63.55, 29, 8.96], au: ['זהב', 196.97, 79, 19.3] };
+const GUNS = { w: ['טונגסטן', 1e9, 2, 3e-3, 3e-3], feg: ['פליטת שדה (FEG)', 1e12, 0.4, 1.5e-3, 1.5e-3] }; // β20 [A/m²sr], ΔE [eV], Cs, Cc [m]
+const sem = lab({
+  key: 'mh-pg-sem-v1', title: '🔬 מיקרוסקופ אלקטרונים (SEM)',
+  intro: 'קרן אלקטרונים ממוקדת סורקת את הפרוסה. קוטר הקרן קובע את הרזולוציה, והוא פשרה בין עקיפה (צמצם קטן), אברציה כדורית וכרומטית (צמצם גדול) וגודל המקור. מתח ההאצה קובע כמה עמוק האלקטרונים חודרים: נפח האינטראקציה. כך עובדות מכונות הבדיקה (CD-SEM, review) במפעל.',
+  defaults: () => ({ kV: 5, alpha: 6, I: 10, gun: 'feg', mat: 'si' }),
+  controls: (st) => `${chips(Object.entries(GUNS).map(([k, v]) => [k, v[0]]), st.gun, 'gun')}${chips(Object.entries(SEMMAT).map(([k, v]) => [k, v[0]]), st.mat, 'mat')}
+    ${lslider('kV', 'מתח האצה', ltr(`${num(st.kV, st.kV < 2 ? 2 : 1)} kV`), [0.3, 30], st.kV)}
+    ${slider('alpha', 'זווית התכנסות α (צמצם)', ltr(`${num(st.alpha, 1)} mrad`), [1, 25], 0.1, st.alpha)}
+    ${lslider('I', 'זרם הקרן', ltr(`${num(st.I, 1)} pA`), [1, 10000], st.I)}`,
+  view: (st) => {
+    const [, b20, dE, Cs, Cc] = GUNS[st.gun], V = st.kV * 1000, P = { V, I: st.I * 1e-12, beta20: b20, Cs, Cc, dE };
+    const pr = L.probeSize({ ...P, alpha: st.alpha * 1e-3 });
+    const as = [], tot = [], dd = [], dsph = [], dcc = [], dgg = [];
+    for (let i = 0; i <= 120; i++) { const a = 1 + (24 * i) / 120, q = L.probeSize({ ...P, alpha: a * 1e-3 }); as.push(a); tot.push(q.d * 1e9); dd.push(q.dd * 1e9); dsph.push(q.ds * 1e9); dcc.push(q.dc * 1e9); dgg.push(q.dg * 1e9); }
+    const best = as[tot.indexOf(Math.min(...tot))], cap = Math.min(...tot) * 6, c = (a) => a.map((v) => (v > cap ? NaN : v));
+    const [, A, Z, rho] = SEMMAT[st.mat], R = L.kanaya(st.kV, A, Z, rho); // µm
+    // interaction volume: a pear below the surface, scaled to fit
+    const W = 360, H = 150, cx = 180, top = 34, k = 100 / Math.max(R, 1e-6);
+    const pear = `M${cx},${top} C${cx + 0.75 * R * k},${top + 0.1 * R * k} ${cx + 0.65 * R * k},${top + 1.0 * R * k} ${cx},${top + R * k} C${cx - 0.65 * R * k},${top + 1.0 * R * k} ${cx - 0.75 * R * k},${top + 0.1 * R * k} ${cx},${top}Z`;
+    let g = `${svgOpen(W, H, 'נפח האינטראקציה מתחת לפני השטח')}<rect x="0" y="${top}" width="${W}" height="${H - top}" fill="var(--surface-2)"/><line x1="0" y1="${top}" x2="${W}" y2="${top}" class="pg-axis"/>`;
+    g += `<line x1="${cx}" y1="4" x2="${cx}" y2="${top}" stroke="${COL.i}" stroke-width="3"/><path d="${pear}" fill="${COL.i}" opacity=".25" stroke="${COL.i}"/>`;
+    g += `<rect x="${cx - 0.3 * R * k}" y="${top}" width="${0.6 * R * k}" height="${0.3 * R * k}" fill="${COL.v}" opacity=".25"/>` + `<rect x="${cx - 6}" y="${top}" width="12" height="3" fill="${COL.s}"/>`;
+    g += text(cx + 0.8 * R * k + 6, top + 0.55 * R * k, `R ≈ ${R >= 1 ? `${num(R, 2)} µm` : `${num(R * 1000, 0)} nm`}`, COL.i, 'start', 'pg-tn') + text(8, top - 8, 'SE: כמה ננומטרים עליונים', COL.s, 'start', 'pg-tn') + text(W - 8, top - 8, 'BSE: אזור רחב יותר', COL.v, 'end', 'pg-tn') + '</svg>';
+    const stage = `${plot({ xs: as, series: [{ ys: c(tot), col: COL.v, label: 'קוטר כולל', w: 2.6 }, { ys: c(dd), col: '#a855f7', dash: '4 3', label: 'עקיפה' }, { ys: c(dsph), col: COL.s, dash: '4 3', label: 'כדורית' }, { ys: c(dcc), col: COL.i, dash: '4 3', label: 'כרומטית' }, { ys: c(dgg), col: COL.p, dash: '2 3', label: 'מקור' }], units: { x: 'mrad', l: 'nm' }, marks: [{ x: st.alpha, label: `${num(pr.d * 1e9, 2)} nm`, col: COL.v }], H: 190 })}${g}`;
+    const tips = [`הצמצם האופטימלי כאן הוא בערך ${ltr(`${num(best, 1)} mrad`)}. צמצם קטן יותר: העקיפה (${ltr('1.22λ/α')}) שולטת. גדול יותר: האברציה הכדורית גדלה כמו ${ltr('α³')}.`];
+    if (st.kV < 2) tips.push(`במתח נמוך האלקטרונים לא חודרים עמוק (${ltr(`R ≈ ${num(R * 1000, 0)} nm`)}): רואים את פני השטח עצמם, ומבודדים כמעט לא נטענים. בגלל זה CD-SEM במפעל עובד סביב ${ltr('0.5–1 kV')}. המחיר: האברציה הכרומטית (${ltr('ΔE/E')}) גדלה והקרן רחבה יותר.`);
+    if (st.kV >= 10) tips.push(`ב-${ltr(`${num(st.kV, 0)} kV`)} האלקטרונים חודרים עד ${ltr(R >= 1 ? `${num(R, 2)} µm` : `${num(R * 1000, 0)} nm`)}: טוב לניתוח הרכב (EDX) ולאלקטרונים מוחזרים, אבל פרטים עדינים על הפנים מיטשטשים, ובמבודדים יש טעינה.`);
+    if (st.gun === 'w') tips.push('לתותח טונגסטן בהירות נמוכה פי אלף ופיזור אנרגיה גדול: כדי לקבל זרם צריך נקודה גדולה. מכונות מתקדמות משתמשות בפליטת שדה (Schottky FEG).');
+    if (st.I > 1000) tips.push('זרם גבוה: יותר אות ופחות רעש, אבל גודל המקור (תמונת הפולט) גדל ומרחיב את הקרן. זו הפשרה בין מהירות סריקה לרזולוציה.');
+    const res = `${kv([['קוטר הקרן', ltr(`${num(pr.d * 1e9, 2)} nm`)], ['אורך גל האלקטרון', ltr(`${num(L.lambdaE(V) * 1e12, 2)} pm`)], ['צמצם אופטימלי', ltr(`${num(best, 1)} mrad`)], ['טווח חדירה (Kanaya–Okayama)', ltr(R >= 1 ? `${num(R, 2)} µm` : `${num(R * 1000, 0)} nm`)]])}${tips.map(tip).join('')}
+      <p class="small muted">${ltr('d² = d_g² + (1.22λ/α)² + (½·Cs·α³)² + (Cc·α·ΔE/E)²')}, ${ltr('R = 0.0276·A·E^1.67/(Z^0.89·ρ)')} [µm, keV]. מקדמי העדשה והבהירות הם ערכים טיפוסיים להמחשה.</p>`;
+    return { stage, res };
+  },
+});
+
+export const LABS = { poles, digital, motion, r2r, lens, gbeam, lproc, lsafe, diode, mosfet, litho, yield: yieldLab, interf, sem };
 export const LAB_KEYS = Object.fromEntries(Object.entries(LABS).map(([m, l]) => [m, l.key]));

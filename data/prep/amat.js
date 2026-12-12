@@ -97,7 +97,7 @@ export default {
       ['יום 7', 'סימולציית ראיון, מדדים וחזרה', ['am-metrics', 'am-behavior']],
     ],
     core: 'חמשת נושאי הליבה: SEM, ואקום, PID, מכניקה מדויקת ו-Root Cause Analysis. בהם משקיעים את רוב ההכנה.',
-    related: { domains: [['semi', 'מוליכים למחצה ושבבים'], ['optics', 'אופטיקה ולייזרים'], ['control', 'בקרה ובקרי PID'], ['dynamics', 'דינמיקה ורעידות'], ['electric', 'חשמל'], ['design', 'תכן ואיכות']], playground: [['pid', '🎛 בקר PID'], ['vib', '〰 רטט ובידוד'], ['modes', '〰 אופני קורה'], ['expand', '🌡 התפשטות תרמית'], ['spc', '📊 SPC ו-Cpk'], ['faults', '🔍 איתור תקלות חשמל']] },
+    related: { domains: [['semi', 'מוליכים למחצה ושבבים'], ['optics', 'אופטיקה ולייזרים'], ['control', 'בקרה ובקרי PID'], ['dynamics', 'דינמיקה ורעידות'], ['electric', 'חשמל'], ['design', 'תכן ואיכות']], playground: [['sem', '🔬 קרן אלקטרונים'], ['pid', '🎛 בקר PID'], ['r2r', '🔁 Run-to-Run'], ['motion', '📈 פרופיל תנועה'], ['interf', '〰 אינטרפרומטר'], ['lproc', '✨ עיבוד בלייזר'], ['litho', '🔆 ליתוגרפיה'], ['vib', '〰 רטט ובידוד'], ['modes', '〰 אופני קורה'], ['expand', '🌡 התפשטות תרמית'], ['spc', '📊 SPC ו-Cpk'], ['faults', '🔍 איתור תקלות חשמל']] },
     sources: [GUIDE, POST, IR, PRO, PRIME, PRIOR, 'appliedmaterials.com/il/en/semiconductor/products.html', 'appliedmaterials.com/us/en/glossary.html'],
   },
 
