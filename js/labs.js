@@ -201,3 +201,50 @@ export function probeSize({ V, alpha, I, beta20, Cs, Cc, dE }) {
   const dd = (1.22 * lambdaE(V)) / alpha, ds = 0.5 * Cs * alpha ** 3, dc = Cc * alpha * (dE / V);
   return { dg, dd, ds, dc, d: Math.sqrt(dg * dg + dd * dd + ds * ds + dc * dc) };
 }
+
+// ---------------- combined stress: principal stresses, von Mises and Tresca ----------------
+export function principal(sx, sy, txy) { const c = (sx + sy) / 2, r = Math.hypot((sx - sy) / 2, txy); return { s1: c + r, s2: c - r, tmax: r }; }
+export const vonMises = (sx, sy, txy) => Math.sqrt(sx * sx - sx * sy + sy * sy + 3 * txy * txy);
+export function tresca(sx, sy, txy) { const { s1, s2 } = principal(sx, sy, txy); return Math.max(Math.abs(s1 - s2), Math.abs(s1), Math.abs(s2)); }
+
+// ---------------- servo sizing: inertia matching through a gearbox ----------------
+// motor torque to accelerate the load at αL through ratio n (motor turns n times per load turn), no friction
+export const motorTorque = (Jm, JL, n, aL) => (Jm * n + JL / n) * aL;
+export const nOpt = (Jm, JL) => Math.sqrt(JL / Jm);
+
+// ---------------- measurement system: gage R&R and misclassification ----------------
+const phi = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
+export function erf(x) { // Abramowitz–Stegun 7.1.26, |error| < 1.5e-7
+  const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x);
+  return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x));
+}
+export const normCdf = phi;
+// true value x ~ N(mu, sp), measured y = x + N(0, sm); spec [LSL, USL]. Returns the chance a good part is rejected
+// and a bad part is accepted (each as a fraction of all parts), by integrating over x.
+export function misclass({ mu, sp, sm, LSL, USL, n = 2000 }) {
+  let fr = 0, fa = 0; const a = mu - 7 * sp, b = mu + 7 * sp, dx = (b - a) / n;
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + 0.5) * dx, w = (Math.exp(-0.5 * ((x - mu) / sp) ** 2) / (sp * Math.sqrt(2 * Math.PI))) * dx;
+    const pAcc = sm > 0 ? phi((USL - x) / sm) - phi((LSL - x) / sm) : x >= LSL && x <= USL ? 1 : 0;
+    if (x >= LSL && x <= USL) fr += w * (1 - pAcc); else fa += w * pAcc;
+  }
+  return { falseReject: fr, falseAccept: fa };
+}
+
+// ---------------- lumped-capacitance cooling ----------------
+// sphere of diameter D: Lc = V/A = D/6. Bi = h·Lc/k, τ = ρ·c·Lc/h
+export function lumped({ D, k, rho, c, h }) { const Lc = D / 6; return { Lc, Bi: (h * Lc) / k, tau: (rho * c * Lc) / h }; }
+export const lumpedT = (t, tau, T0, Tinf) => Tinf + (T0 - Tinf) * Math.exp(-t / tau);
+
+// ---------------- material selection (Ashby performance indices) ----------------
+export const INDICES = {
+  tie: ['מוט מתיחה קשיח וקל', (m) => m.E / m.rho, 'E/ρ'],
+  beam: ['קורה קשיחה וקלה', (m) => Math.sqrt(m.E) / m.rho, 'E^½/ρ'],
+  panel: ['לוח קשיח וקל', (m) => Math.cbrt(m.E) / m.rho, 'E^⅓/ρ'],
+  sbeam: ['קורה חזקה וקלה', (m) => m.sy ** (2 / 3) / m.rho, 'σy^⅔/ρ'],
+  cheap: ['קורה קשיחה וזולה', (m) => Math.sqrt(m.E) / (m.rho * m.cost), 'E^½/(ρ·C)'],
+};
+
+// ---------------- battery runtime (Peukert) and terminal voltage ----------------
+// capacity C [Ah] rated over H hours; current I [A]; Peukert exponent k. Returns runtime [h]
+export const peukert = (C, H, I, k) => H * (C / (I * H)) ** k;

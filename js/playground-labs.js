@@ -517,5 +517,179 @@ const sem = lab({
   },
 });
 
-export const LABS = { poles, digital, motion, r2r, lens, gbeam, lproc, lsafe, diode, mosfet, litho, yield: yieldLab, interf, sem };
+// =====================================================================================
+// ⊕ combined stress: von Mises and Tresca
+const MATSY = [[250, 'פלדה S235 (250)'], [350, 'פלדה S355 (350)'], [270, 'אלומיניום 6061-T6 (270)'], [880, 'טיטניום Ti-6Al-4V (880)']];
+const vm = lab({
+  key: 'mh-pg-vm-v1', title: '⊕ מאמץ משולב: von Mises ו-Tresca',
+  intro: 'ציר שמתכופף ומתפתל בבת אחת, או מכל לחץ עם מאמץ היקפי וצירי: איך יודעים אם החומר ייכנע? מחשבים מאמצים ראשיים ומשווים לקריטריון כניעה. von Mises (אנרגיית עיוות) מתאים למתכות רקיעות, ו-Tresca (גזירה מרבית) שמרני יותר.',
+  defaults: () => ({ sx: 120, sy: 0, txy: 60, Sy: 250 }),
+  presets: { shaft: { sx: 120, sy: 0, txy: 60 }, vessel: { sx: 100, sy: 50, txy: 0 }, shear: { sx: 0, sy: 0, txy: 120 }, eq: { sx: 150, sy: -150, txy: 0 } },
+  controls: (st) => `${chips([['shaft', 'ציר: כפיפה + פיתול'], ['vessel', 'מכל לחץ (2:1)'], ['shear', 'גזירה טהורה'], ['eq', 'מתיחה + לחיצה']], '', 'preset')}
+    ${slider('sx', 'σx', ltr(`${num(st.sx, 0)} MPa`), [-300, 300], 5, st.sx)}${slider('sy', 'σy', ltr(`${num(st.sy, 0)} MPa`), [-300, 300], 5, st.sy)}${slider('txy', 'τxy', ltr(`${num(st.txy, 0)} MPa`), [-200, 200], 5, st.txy)}
+    <h3 class="pg-h">חומר (חוזק כניעה Sy, MPa)</h3>${chips(MATSY, st.Sy, 'Sy')}`,
+  view: (st) => {
+    const { s1, s2, tmax } = L.principal(st.sx, st.sy, st.txy), sv = L.vonMises(st.sx, st.sy, st.txy), tr = L.tresca(st.sx, st.sy, st.txy);
+    const W = 360, H = 300, c = 180, cy = 150, k = 125 / (st.Sy * 1.25);
+    const X = (a) => c + a * k, Y = (b) => cy - b * k;
+    let g = `${svgOpen(W, H, 'גבולות הכניעה במישור המאמצים הראשיים')}<line x1="10" y1="${cy}" x2="${W - 10}" y2="${cy}" class="pg-axis"/><line x1="${c}" y1="8" x2="${c}" y2="${H - 8}" class="pg-axis"/>`;
+    // von Mises ellipse: σ1² − σ1σ2 + σ2² = Sy², axes along ±45°
+    let e = '';
+    // in rotated axes u = (σ1+σ2)/√2, v = (σ1−σ2)/√2 the ellipse is u²/2 + 3v²/2 = Sy²
+    for (let i = 0; i <= 120; i++) { const t = (2 * Math.PI * i) / 120, u = Math.SQRT2 * st.Sy * Math.cos(t), v = Math.sqrt(2 / 3) * st.Sy * Math.sin(t); e += `${i ? 'L' : 'M'}${X((u + v) / Math.SQRT2).toFixed(1)},${Y((u - v) / Math.SQRT2).toFixed(1)}`; }
+    g += `<path d="${e}Z" fill="${COL.p}" opacity=".12" stroke="${COL.p}" stroke-width="2"/>`;
+    const S = st.Sy, hexP = [[S, 0], [S, S], [0, S], [-S, 0], [-S, -S], [0, -S]];
+    g += `<polygon points="${hexP.map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(' ')}" fill="none" stroke="${COL.s}" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+    const ok = sv <= st.Sy, px = X(s1), py = Y(s2);
+    g += `<line x1="${c}" y1="${cy}" x2="${px}" y2="${py}" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="${px}" cy="${py}" r="7" fill="${ok ? COL.p : COL.s}" stroke="var(--surface)" stroke-width="2"/>`;
+    g += text(W - 12, cy - 6, 'σ₁', '', 'end', 'pg-tn') + text(c + 6, 16, 'σ₂', '', 'start', 'pg-tn') + text(X(S * 0.72), Y(S * 1.02), 'von Mises', COL.p, 'middle', 'pg-tn') + text(X(-S * 0.62), Y(S * 0.62), 'Tresca', COL.s, 'middle', 'pg-tn') + '</svg>';
+    const n = st.Sy / sv, nt = st.Sy / tr, tips = [];
+    tips.push(`הנקודה היא מצב המאמץ (${ltr('σ₁, σ₂')}). בתוך האליפסה החומר אלסטי, על הקו הוא מתחיל להיכנע. המשושה של Tresca כולו בתוך האליפסה, ולכן הוא תמיד שמרני יותר (עד ${ltr('15%')}).`);
+    if (Math.abs(st.sx) < 1 && Math.abs(st.sy) < 1) tips.push(`בגזירה טהורה ${ltr('σ₁ = −σ₂ = τ')}. לפי von Mises החומר נכנע ב-${ltr('τ = Sy/√3 ≈ 0.577·Sy')}, ולפי Tresca כבר ב-${ltr('0.5·Sy')}.`);
+    if (s1 > 0 && s2 < 0 && Math.abs(st.txy) < 1) tips.push('מתיחה בכיוון אחד ולחיצה בשני הם המצב המסוכן ביותר: הם "מושכים" את הגזירה המרבית בשני הכיוונים.');
+    tips.push('מקדם בטחון בתכן מכני: בדרך כלל 1.5–3 לעומס סטטי, יותר כשהעומסים או החומר לא ודאיים. לעומס מחזורי בודקים עייפות בנפרד.');
+    const res = `${status(ok ? (n < 1.5 ? 'warn' : 'good') : 'bad', ok ? `לא נכנע. מקדם בטחון (von Mises) ${num(n, 2)}${n < 1.5 ? ': נמוך לתכן.' : '.'}` : `נכנע: מאמץ von Mises גבוה פי ${num(1 / n, 2)} מחוזק הכניעה.`)}
+      ${kv([['σ₁', ltr(`${num(s1, 1)} MPa`)], ['σ₂', ltr(`${num(s2, 1)} MPa`)], ['τ מרבי', ltr(`${num(tmax, 1)} MPa`)], ['von Mises', ltr(`${num(sv, 1)} MPa`)], ['מקדם בטחון (VM)', ltr(num(n, 2))], ['מקדם בטחון (Tresca)', ltr(num(nt, 2))]])}${g}${tips.map(tip).join('')}
+      <p class="small"><b>נוסחאות:</b> ${ltr('σ₁,₂ = (σx+σy)/2 ± √(((σx−σy)/2)² + τ²)')}, ${ltr('σ_VM = √(σx² − σxσy + σy² + 3τ²)')}.</p>`;
+    return { stage: g, res: res.replace(g, '') };
+  },
+});
+
+// =====================================================================================
+// ⚙ servo sizing: gearbox ratio and inertia matching
+const imatch = lab({
+  key: 'mh-pg-imatch-v1', title: '⚙ מנוע, גיר והתאמת אינרציה',
+  intro: 'כשמנוע סרוו מאיץ עומס דרך גיר, הוא מאיץ גם את עצמו. יחס תמסורת גבוה מקטין את האינרציה של העומס כפי שהמנוע "מרגיש" אותה (חלקי n²), אבל מחייב את המנוע להסתובב מהר יותר. יש יחס אופטימלי שבו המומנט הנדרש הכי קטן.',
+  defaults: () => ({ Jm: 1.2, JL: 60, aL: 200, wL: 300, nmaxM: 6000, Tpk: 4, n: 5 }),
+  controls: (st) => `${lslider('Jm', 'אינרציית הרוטור', ltr(`${num(st.Jm, 2)} kg·cm²`), [0.1, 50], st.Jm)}${lslider('JL', 'אינרציית העומס (בציר העומס)', ltr(`${num(st.JL, 1)} kg·cm²`), [1, 5000], st.JL)}
+    ${lslider('aL', 'תאוצה זוויתית של העומס', ltr(`${num(st.aL, 0)} rad/s²`), [10, 3000], st.aL)}${slider('wL', 'מהירות מרבית של העומס', ltr(`${num(st.wL, 0)} rpm`), [10, 3000], 10, st.wL)}
+    ${slider('nmaxM', 'מהירות מרבית של המנוע', ltr(`${num(st.nmaxM, 0)} rpm`), [1000, 10000], 100, st.nmaxM)}${slider('Tpk', 'מומנט שיא של המנוע', ltr(`${num(st.Tpk, 1)} N·m`), [0.2, 40], 0.1, st.Tpk)}
+    ${lslider('n', 'יחס התמסורת n', ltr(`${num(st.n, 2)} : 1`), [1, 100], st.n)}`,
+  view: (st) => {
+    const Jm = st.Jm * 1e-4, JL = st.JL * 1e-4, T = (n) => L.motorTorque(Jm, JL, n, st.aL), no = L.nOpt(Jm, JL), nMaxSpd = st.nmaxM / st.wL;
+    const ns = [], Ts = [];
+    for (let i = 0; i <= 160; i++) { const n = 10 ** ((2 * i) / 160); ns.push(lg(n)); Ts.push(T(n)); }
+    const cap = Math.max(st.Tpk * 2.5, T(no) * 3);
+    const stage = plot({ xs: ns, series: [{ ys: Ts.map((v) => (v > cap ? NaN : v)), col: COL.v, label: 'מומנט נדרש' }, { ys: ns.map(() => st.Tpk), col: COL.s, dash: '5 4', label: 'מומנט שיא' }], units: { x: 'log₁₀ n', l: 'N·m' }, marks: [{ x: lg(st.n), label: `n = ${num(st.n, 1)}`, col: COL.i }, { x: lg(no), label: 'אופטימום', col: COL.p }, ...(nMaxSpd < 100 ? [{ x: lg(nMaxSpd), label: 'גבול מהירות', col: COL.s }] : [])], H: 200 });
+    const Tn = T(st.n), ratio = JL / (st.n * st.n) / Jm, spd = st.n * st.wL, okT = Tn <= st.Tpk, okS = spd <= st.nmaxM;
+    const tips = [`היחס האופטימלי ${ltr(`n = √(J_L/J_m) = ${num(no, 2)}`)}: שם האינרציה המוחזרת ${ltr('J_L/n²')} שווה לאינרציית הרוטור, וחצי מהמומנט הולך להאצת המנוע עצמו.`];
+    tips.push(`יחס אינרציות (עומס מוחזר : רוטור) = ${ltr(`${num(ratio, 1)} : 1`)}. ${ratio > 10 ? 'מעל 10:1 קשה לכייל חוג מהירות יציב והדוק: כל גמישות בגיר או בצימוד הופכת לתהודה.' : ratio < 0.3 ? 'האינרציה של העומס קטנה מאוד ביחס למנוע: המנוע "מבזבז" מומנט על עצמו. אפשר לשקול מנוע קטן יותר.' : 'בטווח הנוח לבקרה (בערך 1:1 עד 10:1).'}`);
+    if (!okS) tips.push(`ביחס הזה המנוע צריך ${ltr(`${num(spd, 0)} rpm`)}, מעל המהירות המרבית שלו. הקטן את n או בחר מנוע מהיר יותר.`);
+    const res = `${status(okT && okS ? 'good' : 'bad', okT && okS ? 'המנוע מספיק: גם מומנט וגם מהירות בתחום.' : !okT ? `חסר מומנט: נדרש ${num(Tn, 2)} N·m, למנוע יש ${num(st.Tpk, 1)}.` : 'המנוע לא מגיע למהירות הנדרשת.')}
+      ${kv([['מומנט נדרש', ltr(`${num(Tn, 2)} N·m`)], ['n אופטימלי', ltr(num(no, 2))], ['מומנט באופטימום', ltr(`${num(T(no), 2)} N·m`)], ['מהירות מנוע', ltr(`${num(spd, 0)} rpm`)], ['יחס אינרציות', ltr(`${num(ratio, 1)} : 1`)], ['n מרבי (מהירות)', ltr(num(nMaxSpd, 1))]])}${tips.map(tip).join('')}
+      <p class="small"><b>החשבון:</b> ${ltr('T_m = (J_m·n + J_L/n)·α_L')}, בלי חיכוך ויעילות גיר. בתכן אמיתי מוסיפים חיכוך, כוח חיצוני ויעילות (${ltr('~0.9–0.97')} לשלב), ובודקים גם את מומנט ה-RMS לאורך המחזור.</p>`;
+    return { stage, res };
+  },
+});
+
+// =====================================================================================
+// 📏 measurement system: %GRR and misclassification
+const grr = lab({
+  key: 'mh-pg-grr-v1', title: '📏 מערכת מדידה ו-Gage R&R',
+  intro: 'גם מכשיר המדידה מפזר. כשפיזור המדידה גדול ביחס לטולרנס, חלקים טובים נפסלים וחלקים פגומים עוברים. %GRR משווה את פיזור המדידה לטולרנס: עד 10% טוב, 10–30% על הגבול, מעל 30% המדידה לא שמישה.',
+  defaults: () => ({ T: 0.2, sp: 0.03, sm: 0.006, off: 0 }),
+  controls: (st) => `${slider('T', 'טולרנס כולל (USL − LSL)', ltr(`${num(st.T, 3)} mm`), [0.02, 0.5], 0.005, st.T)}${slider('sp', 'פיזור התהליך σp', ltr(`${num(st.sp * 1000, 1)} µm`), [0.002, 0.1], 0.001, st.sp)}
+    ${slider('sm', 'פיזור המדידה σm', ltr(`${num(st.sm * 1000, 1)} µm`), [0, 0.04], 0.0005, st.sm)}${slider('off', 'הסטת ממוצע התהליך', ltr(`${num(st.off * 1000, 0)} µm`), [-0.1, 0.1], 0.002, st.off)}`,
+  view: (st) => {
+    const LSL = -st.T / 2, USL = st.T / 2, m = L.misclass({ mu: st.off, sp: st.sp, sm: st.sm, LSL, USL }), pgrr = (6 * st.sm) / st.T * 100, so = Math.hypot(st.sp, st.sm);
+    const ndc = st.sm > 0 ? (1.41 * st.sp) / st.sm : Infinity, cpk = Math.min(USL - st.off, st.off - LSL) / (3 * so);
+    const xs = [], ys1 = [], ys2 = [], span = Math.max(st.T * 0.9, 4 * so + Math.abs(st.off));
+    const pdf = (x, mu, s) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+    for (let i = 0; i <= 200; i++) { const x = -span + (2 * span * i) / 200; xs.push(x * 1000); ys1.push(pdf(x, st.off, st.sp)); ys2.push(pdf(x, st.off, so)); }
+    const stage = plot({ xs, series: [{ ys: ys1, col: COL.p, label: 'הערך האמיתי' }, { ys: ys2, col: COL.i, dash: '5 3', label: 'מה שנמדד' }], units: { x: 'µm' }, marks: [{ x: LSL * 1000, label: 'LSL', col: COL.s }, { x: USL * 1000, label: 'USL', col: COL.s }], H: 190 });
+    const cls = pgrr <= 10 ? 'good' : pgrr <= 30 ? 'warn' : 'bad', tips = [];
+    tips.push(`הפיזור שרואים הוא צירוף של שניהם: ${ltr(`σ_obs = √(σp² + σm²) = ${num(so * 1000, 1)} µm`)}. מכשיר רועש גורם לתהליך טוב להיראות גרוע יותר (Cpk נמוך מהאמיתי).`);
+    tips.push(`כלל אצבע ישן ("כלל 10"): הרזולוציה וחוסר הוודאות של מכשיר המדידה צריכים להיות לפחות פי 10 קטנים מהטולרנס. ${ltr(`ndc = 1.41·σp/σm = ${Number.isFinite(ndc) ? num(ndc, 1) : '∞'}`)} הוא מספר הקטגוריות שהמכשיר מבדיל בתהליך; צריך לפחות 5.`);
+    if (m.falseAccept * 1e6 > 50) tips.push('חלקים פגומים עוברים בדיקה. פתרון נפוץ: guard band, כלומר לקבל רק בתוך גבולות פנימיים, במחיר פסילה של יותר חלקים טובים.');
+    const res = `${status(cls, cls === 'good' ? `%GRR = ${num(pgrr, 1)}%: מערכת המדידה מתאימה.` : cls === 'warn' ? `%GRR = ${num(pgrr, 1)}%: על הגבול, תלוי בחשיבות המידה.` : `%GRR = ${num(pgrr, 1)}%: המדידה לא מתאימה לטולרנס הזה.`)}
+      ${kv([['%GRR (מטולרנס)', ltr(`${num(pgrr, 1)}%`)], ['ndc', ltr(Number.isFinite(ndc) ? num(ndc, 1) : '∞')], ['Cpk שנראה', ltr(num(cpk, 2))], ['טובים שנפסלים', ltr(`${num(m.falseReject * 1e6, 0)} ppm`)], ['פגומים שעוברים', ltr(`${num(m.falseAccept * 1e6, 0)} ppm`)]])}${tips.map(tip).join('')}
+      <p class="small muted">${ltr('%GRR = 6σm/(USL − LSL)')} לפי AIAG MSA. במחקר אמיתי מפרידים את σm לחזרתיות (מכשיר) ושחזוריות (מודד), עם 10 חלקים × 3 מודדים × 2–3 חזרות.</p>`;
+    return { stage, res };
+  },
+});
+
+// =====================================================================================
+// ⏳ lumped-capacitance cooling of a small part
+const LMAT = { al: ['אלומיניום', 205, 2700, 900], st: ['פלדה', 45, 7850, 460], cu: ['נחושת', 400, 8960, 385], gl: ['זכוכית', 1.0, 2500, 840] };
+const HS = [[10, 'אוויר שקט (10)'], [50, 'מאוורר (50)'], [500, 'מים (500)'], [3000, 'חיסום בשמן (3000)']];
+const lumped = lab({
+  key: 'mh-pg-lumped-v1', title: '⏳ קירור חלק: קיבול מרוכז',
+  intro: 'כדור חם מתקרר בסביבה. אם החום זורם בתוכו הרבה יותר מהר משהוא יוצא מהשטח (מספר Biot קטן), כל הגוף באותה טמפרטורה והקירור אקספוננציאלי עם קבוע זמן אחד. זה הבסיס להערכת זמני חימום, קירור והקשיה.',
+  defaults: () => ({ mat: 'st', D: 20, h: 50, T0: 200, Tinf: 25 }),
+  controls: (st) => `${chips(Object.entries(LMAT).map(([k, v]) => [k, v[0]]), st.mat, 'mat')}<h3 class="pg-h">מקדם הסעה h [W/m²K]</h3>${chips(HS, st.h, 'h')}
+    ${lslider('D', 'קוטר הכדור', ltr(`${num(st.D, 1)} mm`), [1, 200], st.D)}${slider('T0', 'טמפרטורה התחלתית', ltr(`${num(st.T0, 0)} °C`), [50, 900], 10, st.T0)}${slider('Tinf', 'טמפרטורת הסביבה', ltr(`${num(st.Tinf, 0)} °C`), [0, 60], 1, st.Tinf)}`,
+  view: (st) => {
+    const [, k, rho, c] = LMAT[st.mat], r = L.lumped({ D: st.D / 1000, k, rho, c, h: st.h }), T5 = 5 * r.tau;
+    const ts = [], Ts = [];
+    for (let i = 0; i <= 200; i++) { const t = (T5 * i) / 200; ts.push(t / (r.tau > 600 ? 60 : 1)); Ts.push(L.lumpedT(t, r.tau, st.T0, st.Tinf)); }
+    const unit = r.tau > 600 ? 'min' : 's', u = (t) => (r.tau > 600 ? `${num(t / 60, 1)} min` : `${num(t, 1)} s`);
+    const tHalf = r.tau * Math.log(2), t50 = (st.T0 - st.Tinf) > 25 ? r.tau * Math.log((st.T0 - st.Tinf) / 25) : 0;
+    const stage = plot({ xs: ts, series: [{ ys: Ts, col: COL.s, label: 'T(t)' }, { ys: ts.map(() => st.Tinf), col: 'var(--muted)', dash: '3 3' }], units: { x: unit, l: '°C' }, zero: false, marks: [{ x: r.tau / (r.tau > 600 ? 60 : 1), label: 'τ (63%)', col: COL.v }], H: 200 });
+    const okBi = r.Bi < 0.1, tips = [];
+    tips.push(okBi ? `${ltr(`Bi = h·Lc/k = ${num(r.Bi, 4)}`)} קטן מ-0.1: הפרש הטמפרטורות בתוך הכדור זניח, והמודל מדויק.` : `${ltr(`Bi = ${num(r.Bi, 2)}`)} גדול מ-0.1: פני השטח מתקררים הרבה יותר מהר מהמרכז. המודל כאן אופטימי למרכז; צריך פתרון הולכה (טבלאות Heisler או FEA). זה בדיוק מה שקורה בהקשיה של חלקים עבים: הליבה לא מתקררת מספיק מהר.`);
+    tips.push(`קבוע הזמן ${ltr('τ = ρ·c·Lc/h')} גדל עם הגודל (${ltr('Lc = D/6')} לכדור): כדור כפול בקוטר מתקרר לאט פי 2. מים מקררים בערך פי 10 ממאוורר.`);
+    const res = `${status(okBi ? 'good' : 'warn', okBi ? 'קיבול מרוכז תקף (Bi < 0.1).' : 'Bi גדול: המודל לא מדויק, יש גרדיאנט טמפרטורה בתוך החלק.')}
+      ${kv([['קבוע זמן τ', ltr(u(r.tau))], ['מחצית הפרש הטמפרטורות', ltr(u(tHalf))], ['עד 25° מעל הסביבה', ltr(t50 ? u(t50) : '—')], ['מספר Biot', ltr(num(r.Bi, r.Bi < 0.01 ? 4 : 3))]])}${tips.map(tip).join('')}
+      <p class="small"><b>נוסחה:</b> ${ltr('T(t) = T∞ + (T₀ − T∞)·e^(−t/τ)')}. בלי קרינה: בטמפרטורות גבוהות (מעל כ-400°C) הקרינה מוסיפה הרבה, והקירור בפועל מהיר יותר בתחילתו.</p>`;
+    return { stage, res };
+  },
+});
+
+// =====================================================================================
+// ⚖️ material selection with Ashby indices
+const AMATS = [
+  ['פלדה', 210, 350, 7850, 1], ['אלומיניום', 70, 250, 2700, 3], ['טיטניום', 110, 880, 4500, 25], ['מגנזיום', 45, 200, 1800, 4],
+  ['CFRP', 70, 600, 1600, 40], ['GFRP', 25, 200, 1900, 10], ['עץ (לאורך הסיבים)', 12, 50, 600, 1], ['ABS', 2.3, 40, 1050, 3], ['בטון (לחיצה)', 30, 30, 2400, 0.1],
+].map(([name, E, sy, rho, cost]) => ({ name, E, sy, rho, cost }));
+const ashby = lab({
+  key: 'mh-pg-ashby-v1', title: '⚖️ בחירת חומר (אינדקסים של Ashby)',
+  intro: 'איזה חומר הכי טוב? תלוי במה שהחלק צריך לעשות. לקורה קשיחה וקלה לא חשוב E לבד, אלא השילוב E^½/ρ. בחר את תפקיד החלק וראה איך הדירוג מתהפך: מוט מתיחה, קורה, לוח, חוזק או עלות.',
+  defaults: () => ({ idx: 'beam' }),
+  controls: (st) => `${chips(Object.entries(L.INDICES).map(([k, v]) => [k, v[0]]), st.idx, 'idx')}`,
+  view: (st) => {
+    const [title, f, formula] = L.INDICES[st.idx], base = f(AMATS[0]), rows = AMATS.map((m) => ({ ...m, v: f(m) / base })).sort((a, b) => b.v - a.v), mx = rows[0].v;
+    const W = 360, rowH = 26, H = rows.length * rowH + 14;
+    let g = svgOpen(W, H, `דירוג חומרים: ${title}`);
+    rows.forEach((m, i) => {
+      const y = 8 + i * rowH, w = (m.v / mx) * 190, top = i === 0;
+      g += text(W - 4, y + 15, m.name, top ? COL.v : 'var(--text)', 'end', top ? 'pg-b' : 'pg-tn') + `<rect x="${W - 110 - w}" y="${y + 2}" width="${w.toFixed(1)}" height="17" rx="5" fill="${top ? COL.v : COL.p}" opacity="${top ? 0.95 : 0.55}"/>` + text(W - 114 - w, y + 15, `×${num(m.v, m.v < 10 ? 2 : 0)}`, 'var(--muted)', 'end', 'pg-tn');
+    });
+    g += '</svg>';
+    const best = rows[0], tips = [];
+    const why = { tie: 'במוט מתיחה המשקל פרופורציוני ל-ρ/E: כל החומרים המתכתיים הנפוצים (פלדה, אלומיניום, טיטניום) כמעט שווים! לכן חומרים מרוכבים מנצחים.', beam: 'בקורה אפשר להגדיל את החתך: הקשיחות גדלה עם הגובה בחזקה, ולכן חומר קל מנצח גם אם E שלו נמוך. עץ ומרוכבים מצוינים כאן.', panel: 'בלוח רק העובי חופשי, והקשיחות גדלה כמו עובי בשלישית: חומרים קלים מאוד (עץ, מגנזיום, אפילו פלסטיק) עוקפים את הפלדה. לכן גוף מטוס מאלומיניום ולוחות מעץ לבוד.', sbeam: 'לקורה שלא תיכנע (ולא רק תתכופף) חשוב החוזק: טיטניום ומרוכבים מובילים, ופלדה רגילה מאחור.', cheap: 'כשהמחיר חשוב, פלדה ובטון (לחיצה) מובילים בבירור. לכן גשרים ובניינים לא בנויים מקרבון.' }[st.idx];
+    tips.push(why);
+    tips.push(`אינדקס ${ltr(formula)}: בקורה קשיחה בעומס נתון, המשקל פרופורציוני ל-${ltr('ρ/E^½')}. המספרים מנורמלים לפלדה = 1: ×2 פירושו חצי משקל לאותה קשיחות.`);
+    const res = `${status('good', `המוביל: ${best.name} (×${num(best.v, 2)} לעומת פלדה).`)}${g}${tips.map(tip).join('')}
+      <p class="small muted">ערכים טיפוסיים (E ב-GPa, σy ב-MPa, ρ ב-kg/m³, מחיר יחסי לק"ג). בחירה אמיתית כוללת גם עייפות, קורוזיה, טמפרטורה, ייצור ועמידות לשבר. מקור: Ashby, Materials Selection in Mechanical Design.</p>`;
+    return { stage: g, res: res.replace(g, '') };
+  },
+});
+
+// =====================================================================================
+// 🔋 battery runtime, Peukert and internal resistance
+const CHEMS = { li: ['ליתיום-יון', 1.05, 3.6, 0.03], pb: ['עופרת-חומצה', 1.25, 12, 0.015], nimh: ['NiMH', 1.12, 1.2, 0.02] };
+const battery = lab({
+  key: 'mh-pg-battery-v1', title: '🔋 סוללה: זמן פריקה והתנגדות פנימית',
+  intro: 'הקיבולת שכתובה על סוללה (Ah) נמדדת בזרם נמוך. בזרם גבוה מקבלים פחות (חוק Peukert), והמתח בהדקים יורד בגלל ההתנגדות הפנימית, שגם מחממת את הסוללה. חשוב לכל מוצר נייד, רובוט ורחפן.',
+  defaults: () => ({ chem: 'li', C: 5, H: 5, I: 5, cells: 4 }),
+  controls: (st) => `${chips(Object.entries(CHEMS).map(([k, v]) => [k, v[0]]), st.chem, 'chem')}
+    ${lslider('C', 'קיבולת נקובה', ltr(`${num(st.C, 1)} Ah`), [0.5, 200], st.C)}${chips([[1, 'נמדדה ב-1 h'], [5, '5 h'], [20, '20 h']], st.H, 'H')}
+    ${lslider('I', 'זרם העומס', ltr(`${num(st.I, 2)} A`), [0.05, 200], st.I)}${slider('cells', 'תאים בטור', ltr(String(st.cells)), [1, 12], 1, st.cells)}`,
+  view: (st) => {
+    const [, k, V0, R] = CHEMS[st.chem], Vn = V0 * st.cells, Rt = R * st.cells, t = L.peukert(st.C, st.H, st.I, k), ideal = st.C / st.I, Vt = Vn - st.I * Rt;
+    const Is = [], ts = [], tid = [];
+    for (let i = 0; i <= 120; i++) { const I = st.C * 10 ** (-2 + (3.3 * i) / 120); Is.push(lg(I)); ts.push(L.peukert(st.C, st.H, I, k)); tid.push(st.C / I); }
+    const stage = plot({ xs: Is, series: [{ ys: ts.map((v) => lg(v)), col: COL.v, label: 'זמן אמיתי' }, { ys: tid.map((v) => lg(v)), col: 'var(--muted)', dash: '4 3', label: 'C/I אידאלי' }], units: { x: 'log₁₀ I [A]', l: 'log₁₀ h' }, zero: false, marks: [{ x: lg(st.I), label: `${num(st.I, 1)} A`, col: COL.s }], H: 190 });
+    const crate = st.I / st.C, loss = st.I * st.I * Rt, Pout = Vt * st.I, eff = Pout / (Pout + loss), tips = [];
+    tips.push(`זרם של ${ltr(`${num(crate, 2)}C`)} (C = הזרם שמרוקן את הסוללה בשעה). ${crate > 2 ? 'זרם גבוה: הסוללה מתחממת, הקיבולת יורדת ואורך החיים מתקצר. מתאים רק לתאי הספק (כמו ברחפנים).' : crate < 0.2 ? 'זרם נמוך: מקבלים כמעט את כל הקיבולת.' : 'בתחום עבודה רגיל.'}`);
+    tips.push(`ההתנגדות הפנימית מורידה את המתח ב-${ltr(`I·R = ${num(st.I * Rt, 2)} V`)} ומבזבזת ${ltr(`I²R = ${num(loss, 1)} W`)} כחום. בקור ההתנגדות גדלה, ולכן מצבר רכב "חלש" בבוקר חורפי.`);
+    if (st.chem === 'pb') tips.push('בעופרת-חומצה Peukert חזק (k ≈ 1.2–1.3): סוללה של 100 Ah שנמדדה ב-20 שעות תיתן בזרם גבוה הרבה פחות. ופריקה עמוקה מקצרת מאוד את חייה.');
+    const res = `${status(Vt > 0.8 * Vn ? 'good' : 'warn', Vt > 0.8 * Vn ? `זמן פריקה ≈ ${t >= 1 ? `${num(t, 2)} h` : `${num(t * 60, 0)} min`}.` : `המתח בהדקים יורד ל-${num(Vt, 2)} V: הזרם גבוה מדי לסוללה הזאת.`)}
+      ${kv([['זמן פריקה (Peukert)', ltr(t >= 1 ? `${num(t, 2)} h` : `${num(t * 60, 0)} min`)], ['זמן אידאלי C/I', ltr(ideal >= 1 ? `${num(ideal, 2)} h` : `${num(ideal * 60, 0)} min`)], ['מתח נקוב', ltr(`${num(Vn, 1)} V`)], ['מתח בעומס', ltr(`${num(Vt, 2)} V`)], ['אנרגיה נקובה', ltr(`${num(Vn * st.C, 0)} Wh`)], ['נצילות פריקה', ltr(`${num(eff * 100, 1)}%`)]])}${tips.map(tip).join('')}
+      <p class="small"><b>Peukert:</b> ${ltr('t = H·(C/(I·H))^k')}. ערכי k ו-R טיפוסיים לכל תא; בפועל תלויים ביצרן, בטמפרטורה ובגיל הסוללה.</p>`;
+    return { stage, res };
+  },
+});
+
+export const LABS = { poles, digital, motion, r2r, lens, gbeam, lproc, lsafe, diode, mosfet, litho, yield: yieldLab, interf, sem, vm, imatch, grr, lumped, ashby, battery };
 export const LAB_KEYS = Object.fromEntries(Object.entries(LABS).map(([m, l]) => [m, l.key]));

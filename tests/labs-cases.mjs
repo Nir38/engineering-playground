@@ -58,4 +58,21 @@ export function labsChecks(check, near) {
   check('labs sem: Kanaya range shrinks with Z·ρ and grows like E^1.67', L.kanaya(20, 196.97, 79, 19.3) < L.kanaya(20, 28.09, 14, 2.33) && near(L.kanaya(20, 28.09, 14, 2.33) / L.kanaya(10, 28.09, 14, 2.33), 2 ** 1.67, 1e-9));
   const pp = (a) => L.probeSize({ V: 20000, alpha: a, I: 1e-11, beta20: 1e12, Cs: 2e-3, Cc: 2e-3, dE: 0.5 });
   check('labs sem: probe size has an optimum aperture (smaller and larger α are worse)', pp(10e-3).d < pp(3e-3).d && pp(10e-3).d < pp(20e-3).d && near(pp(10e-3).ds, 0.5 * 2e-3 * 1e-6, 1e-9));
+
+  const pr = L.principal(80, -40, 30);
+  check('labs vm: principal stresses 20 ± √(60² + 30²)', near(pr.s1, 20 + Math.hypot(60, 30), 1e-12) && near(pr.s2, 20 - Math.hypot(60, 30), 1e-12));
+  check('labs vm: von Mises equals the principal-stress form', near(L.vonMises(80, -40, 30), Math.sqrt(pr.s1 ** 2 - pr.s1 * pr.s2 + pr.s2 ** 2), 1e-12));
+  check('labs vm: pure shear yields at Sy/√3 (VM) and Sy/2 (Tresca)', near(L.vonMises(0, 0, 100 / Math.sqrt(3)), 100, 1e-12) && near(L.tresca(0, 0, 50), 100, 1e-12));
+  check('labs vm: uniaxial stress gives σ for both criteria', near(L.vonMises(250, 0, 0), 250, 1e-12) && near(L.tresca(250, 0, 0), 250, 1e-12));
+  const Tm = (n) => L.motorTorque(1e-4, 9e-4, n, 100);
+  check('labs imatch: optimum ratio √(JL/Jm) = 3 minimises torque', near(L.nOpt(1e-4, 9e-4), 3, 1e-12) && Tm(3) < Tm(2.9) && Tm(3) < Tm(3.1) && near(Tm(3), 2 * 3 * 1e-4 * 100, 1e-12));
+  check('labs grr: erf(1) = 0.8427, Φ(1.96) = 0.975', near(L.erf(1), 0.842701, 1e-5) && near(L.normCdf(1.96), 0.975, 1e-4));
+  const m0 = L.misclass({ mu: 0, sp: 1, sm: 0, LSL: -3, USL: 3 }), m1 = L.misclass({ mu: 0, sp: 1, sm: 0.5, LSL: -3, USL: 3 });
+  check('labs grr: a perfect gage misclassifies nothing; a noisy one does', m0.falseReject < 1e-9 && m0.falseAccept < 1e-9 && m1.falseReject > 1e-4 && m1.falseAccept > 1e-4);
+  const lp = L.lumped({ D: 0.02, k: 200, rho: 2700, c: 900, h: 50 });
+  check('labs lumped: sphere Lc = D/6, τ = ρcLc/h, Bi = hLc/k', near(lp.Lc, 0.02 / 6, 1e-12) && near(lp.tau, 2700 * 900 * (0.02 / 6) / 50, 1e-12) && near(lp.Bi, 50 * (0.02 / 6) / 200, 1e-12));
+  check('labs lumped: after one τ, 63.2% of the difference is gone', near(L.lumpedT(lp.tau, lp.tau, 100, 0), 100 / Math.E, 1e-12));
+  const steel = { E: 210, sy: 350, rho: 7850, cost: 1 }, alu = { E: 70, sy: 250, rho: 2700, cost: 3 };
+  check('labs ashby: for a tie steel ≈ aluminium (E/ρ), for a beam aluminium wins (E^½/ρ)', near(L.INDICES.tie[1](steel) / L.INDICES.tie[1](alu), 1.03, 0.02) && L.INDICES.beam[1](alu) > 1.5 * L.INDICES.beam[1](steel));
+  check('labs battery: at the rated current Peukert gives the rated time', near(L.peukert(100, 20, 5, 1.25), 20, 1e-12) && L.peukert(100, 20, 20, 1.25) < 100 / 20);
 }

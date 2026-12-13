@@ -348,35 +348,38 @@ function editorHtml() {
 const MODE_KEY = 'mh-pg-mode';
 // two categories; each mode belongs to one. A category with no modes yet is not shown.
 const CATS = [
-  { id: 'mech', name: '🏗️ חוזק ומבנים', modes: [['beam', '🏗️ קורות'], ['truss', '△ מסבכים'], ['fbd', '✎ גוף חופשי'], ['mohr', '◯ מעגל Mohr'], ['kt', '✱ ריכוזי מאמץ'], ['hertz', '● מאמצי מגע'], ['fat', '⟳ עייפות'], ['crack', '⚡ גידול סדק'], ['impact', '⬇ עומס הלם'], ['buck', '⇩ קריסה'], ['secant', '⇘ עומס אקסצנטרי'], ['twist', '⟳ פיתול דק דופן'], ['curved', '⊂ קורות מעוקלות'], ['vessel', '🛢 מכלי לחץ'], ['plate', '◯ לוח עגול'], ['fea', '▦ FEA'], ['gauge', '〰 מדי מעוות']] },
-  { id: 'mach', name: '🔩 רכיבי מכונות', modes: [['shaft', '⌀ תכן ציר'], ['key', '🗝 שגם בציר'], ['whirl', '🌀 מהירות קריטית'], ['bearing', '◎ מיסבים'], ['gears', '⚙ גלגלי שיניים'], ['inertia', '⚙ מנוע ותמסורת'], ['belt', '➰ רצועות'], ['clutch', '◉ מצמדים ובלמים'], ['fly', '◍ גלגל תנופה'], ['bolt', '🔩 מחבר מוברג'], ['clevis', '📎 חיבור פין'], ['bgroup', '⁘ קבוצת ברגים'], ['screw', '🔧 בורג הנעה'], ['snap', '🧷 תפס פלסטיק'], ['weld', '🔥 ריתוך'], ['glue', '🧴 הדבקה'], ['pressfit', '⊙ התאמות'], ['springs', '🌀 קפיצים'], ['fourbar', '⟲ מנגנון 4 חוליות'], ['cam', '◔ זיזים'], ['pulley', '🪢 גלגלות']] },
-  { id: 'qual', name: '📐 תכן ואיכות', modes: [['tol', '📏 טולרנסים'], ['sheet', '📐 כיפוף פח'], ['mold', '🧪 הזרקת פלסטיק'], ['gdt', '⌖ GD&T מיקום'], ['spc', '📊 SPC ו-Cpk'], ['fmea', '⚠ FMEA'], ['hunt', '🔍 ציד טעויות']] },
-  { id: 'flow', name: '💧 זורמים, חום ורטט', modes: [['fluid', '💧 נוזלים'], ['moody', '〽 Moody'], ['hcyl', '🛢 צילינדר הידראולי'], ['heat', '🌡 מעבר חום'], ['cool', '🔌 קירור אלקטרוניקה'], ['hx', '⇄ מחליף חום'], ['dew', '💧 נקודת טל'], ['brayton', '✈ טורבינת גז'], ['otto', '🚗 מנוע בוכנה'], ['air', '✈ כנף'], ['tunnel', '🌬 מנהרת רוח'], ['vib', '〰 רטט'], ['modes', '〰 אופני קורה']] },
-  { id: 'mat', name: '🔬 חומרים', modes: [['tensile', '📈 ניסוי מתיחה'], ['fec', '🔥 ברזל-פחמן'], ['hard', '💎 קשיות והקשיה'], ['expand', '🌡 התפשטות תרמית'], ['galv', '⚡ קורוזיה גלוונית']] },
+  { id: 'mech', name: '🏗️ חוזק ומבנים', modes: [['beam', '🏗️ קורות'], ['truss', '△ מסבכים'], ['fbd', '✎ גוף חופשי'], ['mohr', '◯ מעגל Mohr'], ['kt', '✱ ריכוזי מאמץ'], ['hertz', '● מאמצי מגע'], ['fat', '⟳ עייפות'], ['crack', '⚡ גידול סדק'], ['impact', '⬇ עומס הלם'], ['buck', '⇩ קריסה'], ['secant', '⇘ עומס אקסצנטרי'], ['twist', '⟳ פיתול דק דופן'], ['curved', '⊂ קורות מעוקלות'], ['vessel', '🛢 מכלי לחץ'], ['plate', '◯ לוח עגול'], ['vm', '⊕ מאמץ משולב'], ['fea', '▦ FEA'], ['gauge', '〰 מדי מעוות']] },
+  { id: 'mach', name: '🔩 רכיבי מכונות', modes: [['shaft', '⌀ תכן ציר'], ['key', '🗝 שגם בציר'], ['whirl', '🌀 מהירות קריטית'], ['bearing', '◎ מיסבים'], ['gears', '⚙ גלגלי שיניים'], ['inertia', '⚙ מנוע ותמסורת'], ['belt', '➰ רצועות'], ['clutch', '◉ מצמדים ובלמים'], ['fly', '◍ גלגל תנופה'], ['bolt', '🔩 מחבר מוברג'], ['clevis', '📎 חיבור פין'], ['bgroup', '⁘ קבוצת ברגים'], ['screw', '🔧 בורג הנעה'], ['snap', '🧷 תפס פלסטיק'], ['weld', '🔥 ריתוך'], ['glue', '🧴 הדבקה'], ['pressfit', '⊙ התאמות'], ['springs', '🌀 קפיצים'], ['fourbar', '⟲ מנגנון 4 חוליות'], ['imatch', '⚙ סרוו והתאמת אינרציה'], ['cam', '◔ זיזים'], ['pulley', '🪢 גלגלות']] },
+  { id: 'qual', name: '📐 תכן ואיכות', modes: [['tol', '📏 טולרנסים'], ['sheet', '📐 כיפוף פח'], ['mold', '🧪 הזרקת פלסטיק'], ['gdt', '⌖ GD&T מיקום'], ['spc', '📊 SPC ו-Cpk'], ['grr', '📏 Gage R&R'], ['fmea', '⚠ FMEA'], ['hunt', '🔍 ציד טעויות']] },
+  { id: 'flow', name: '💧 זורמים, חום ורטט', modes: [['fluid', '💧 נוזלים'], ['moody', '〽 Moody'], ['hcyl', '🛢 צילינדר הידראולי'], ['heat', '🌡 מעבר חום'], ['cool', '🔌 קירור אלקטרוניקה'], ['lumped', '⏳ קירור חלק'], ['hx', '⇄ מחליף חום'], ['dew', '💧 נקודת טל'], ['brayton', '✈ טורבינת גז'], ['otto', '🚗 מנוע בוכנה'], ['air', '✈ כנף'], ['tunnel', '🌬 מנהרת רוח'], ['vib', '〰 רטט'], ['modes', '〰 אופני קורה']] },
+  { id: 'mat', name: '🔬 חומרים', modes: [['tensile', '📈 ניסוי מתיחה'], ['fec', '🔥 ברזל-פחמן'], ['hard', '💎 קשיות והקשיה'], ['expand', '🌡 התפשטות תרמית'], ['galv', '⚡ קורוזיה גלוונית'], ['ashby', '⚖️ בחירת חומר']] },
   { id: 'ctrl', name: '🎛️ בקרה', modes: [['pid', '🎛 בקר PID'], ['poles', '📍 קטבים'], ['digital', '⏱ דגימה'], ['motion', '📈 פרופיל תנועה'], ['r2r', '🔁 Run-to-Run']] },
   { id: 'optic', name: '🔦 אופטיקה ולייזרים', modes: [['lens', '🔍 עדשה'], ['gbeam', '🔦 מיקוד קרן'], ['lproc', '✨ עיבוד בלייזר'], ['lsafe', '🥽 בטיחות לייזר'], ['interf', '〰 אינטרפרומטר']] },
   { id: 'chip', name: '💾 שבבים', modes: [['diode', '➡ דיודה'], ['mosfet', '🔲 MOSFET'], ['litho', '🔆 ליתוגרפיה'], ['yield', '🟢 תשואה'], ['sem', '🔬 קרן אלקטרונים']] },
-  { id: 'elec', name: '⚡ חשמל', modes: [['circ', '⚡ מעגלים ומולטימטר'], ['ac', '〜 AC'], ['trans', '⏱ מעברים'], ['xfmr', '🔁 שנאי'], ['three', '⚡⚡⚡ תלת-פאזי'], ['home', '🏠 לוח ודירה'], ['wiring', '🔌 חיבורים'], ['faults', '🔍 איתור תקלות'], ['motors', '⚙ מנועים'], ['pump', '💧 משאבה'], ['appl', '🧊 מכשירים']] },
+  { id: 'elec', name: '⚡ חשמל', modes: [['circ', '⚡ מעגלים ומולטימטר'], ['ac', '〜 AC'], ['trans', '⏱ מעברים'], ['xfmr', '🔁 שנאי'], ['three', '⚡⚡⚡ תלת-פאזי'], ['home', '🏠 לוח ודירה'], ['wiring', '🔌 חיבורים'], ['faults', '🔍 איתור תקלות'], ['motors', '⚙ מנועים'], ['battery', '🔋 סוללה'], ['pump', '💧 משאבה'], ['appl', '🧊 מכשירים']] },
 ];
 const ALL_MODES = CATS.flatMap((c) => c.modes.map(([id]) => id));
 const catOf = (m) => CATS.find((c) => c.modes.some(([id]) => id === m)) || CATS[0];
-const catBar = (mode) => { const live = CATS.filter((c) => c.modes.length); return live.length < 2 ? '' : `<div class="pg-cats">${live.map((c) => `<button class="pg-cat" data-cat="${c.id}" aria-pressed="${catOf(mode).id === c.id}">${c.name}</button>`).join('')}</div>`; };
-const modeButtons = (mode) => catOf(mode).modes.map(([id, label]) => `<button class="pg-mode" data-mode="${id}" aria-pressed="${id === mode}">${label}</button>`).join('');
+// picker: a bar with the current tool; tapping it opens scrolling category cards and a honeycomb of tools
+const HUE = { mech: 200, mach: 28, qual: 265, flow: 190, mat: 330, ctrl: 160, optic: 48, chip: 230, elec: 12 };
+const splitLabel = (label) => { const m = String(label).match(/^(\S+)\s+(.*)$/); return m ? [m[1], m[2]] : ['•', label]; };
+const catName = (c) => splitLabel(c.name)[1];
+const catCards = (sel) => CATS.filter((c) => c.modes.length).map((c) => `<button class="pg-cat" data-cat="${c.id}" aria-pressed="${sel === c.id}" style="--h:${HUE[c.id] ?? 170}"><span class="pc-ico">${splitLabel(c.name)[0]}</span><b>${catName(c)}</b><span class="pc-n">${c.modes.length} כלים</span></button>`).join('');
+const hive = (catId, mode) => { const c = CATS.find((x) => x.id === catId) || catOf(mode); return c.modes.map(([id, label]) => { const [ico, txt] = splitLabel(label); return `<button class="pg-mode hex" data-mode="${id}" aria-pressed="${id === mode}" style="--h:${HUE[c.id] ?? 170}"><span class="hx-ico">${ico}</span><span class="hx-t">${txt}</span></button>`; }).join(''); };
+const currentBar = (mode) => { const c = catOf(mode), [ico, txt] = splitLabel((c.modes.find(([id]) => id === mode) || ['', ''])[1]); return `<span class="pcur-hex" style="--h:${HUE[c.id] ?? 170}">${ico}</span><span class="grow"><span class="pcur-cat">${catName(c)}</span><b>${txt}</b></span><span class="pcur-sw">החלף כלי <i>▾</i></span>`; };
 let QUIZ = false; // question mode: draw the scene without the answers
 const HIST = {}; // undo history per mode, kept while the app is open
 export function renderPlayground(page, ctx) {
   ctx.setTitle('מגרש משחקים');
   let mode = 'beam';
   try { const m = localStorage.getItem(MODE_KEY); mode = ALL_MODES.includes(m) ? m : 'beam'; } catch (e) { /* ignore */ }
-  page.innerHTML = `<div id="pgRoot"><div class="pg-head"><input class="pg-find" type="search" enterkeyhint="search" placeholder="🔍 חפש כלי במגרש (קפיץ, לייזר, PID...)" aria-label="חיפוש כלי במגרש">${catBar(mode)}<div class="pg-modes"></div><div class="pg-undo"><button class="btn" id="pgRedo" disabled aria-label="חזור על הפעולה" title="חזור">↷</button><button class="btn" id="pgUndo" disabled aria-label="בטל את הפעולה האחרונה" title="בטל">↶</button></div></div><div id="pgBody"></div><div id="pgTrivia"></div><div id="pgSaved"></div></div>`;
+  page.innerHTML = `<div id="pgRoot"><div class="pg-head"><button class="pg-current" aria-expanded="false"></button><div class="pg-panel" hidden><div class="pg-cats"></div><div class="pg-modes pg-hive"></div></div><div class="pg-undo"><button class="btn" id="pgRedo" disabled aria-label="חזור על הפעולה" title="חזור">↷</button><button class="btn" id="pgUndo" disabled aria-label="בטל את הפעולה האחרונה" title="בטל">↶</button></div></div><div id="pgBody"></div><div id="pgTrivia"></div><div id="pgSaved"></div></div>`;
   const root = page.querySelector('#pgRoot'); // listeners live on this node, which is replaced when the route changes
   const undoBox = root.querySelector('.pg-undo'); // kept by reference: each mode's drawing card gets it in its corner
   let body = page.querySelector('#pgBody');
   const show = () => {
-    const mb = page.querySelector('.pg-modes'); mb.innerHTML = modeButtons(mode); mb.dataset.n = String(catOf(mode).modes.length);
-    // keep the chosen category and tool visible in their scrolling rows
-    requestAnimationFrame(() => { [mb.querySelector('[aria-pressed="true"]'), page.querySelector(`.pg-cat[data-cat="${catOf(mode).id}"]`)].forEach((el) => el && el.scrollIntoView({ block: 'nearest', inline: 'center' })); });
-    page.querySelectorAll('.pg-cat').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === catOf(mode).id)));
+    page.querySelector('.pg-current').innerHTML = currentBar(mode);
+    setPanel(false);
     const fresh = body.cloneNode(false); body.replaceWith(fresh); body = fresh; // drop old listeners
     if (mode === 'pulley') renderPulleys(fresh, ctx); else if (mode === 'truss') renderTruss(fresh, ctx); else if (mode === 'fluid') renderFluid(fresh, ctx); else if (mode === 'vib') renderVib(fresh, ctx); else if (mode === 'fbd') renderFbd(fresh, ctx); else if (mode === 'air') renderAir(fresh, ctx); else if (mode === 'tunnel') renderTunnel(fresh, ctx); else if (mode === 'mohr') renderMohr(fresh, ctx); else if (mode === 'tol') renderTol(fresh, ctx); else if (mode === 'fat') renderFat(fresh, ctx); else if (mode === 'buck') renderBuck(fresh, ctx); else if (mode === 'moody') renderMoody(fresh, ctx); else if (mode === 'hunt') renderHunt(fresh, ctx); else if (mode === 'kt') renderKt(fresh, ctx); else if (mode === 'bolt') renderBolt(fresh, ctx); else if (mode === 'gears') renderGears(fresh, ctx); else if (mode === 'springs') renderSprings(fresh, ctx); else if (mode === 'shaft') renderShaft(fresh, ctx); else if (mode === 'fec') renderFec(fresh, ctx); else if (mode === 'tensile') renderTensile(fresh, ctx); else if (mode === 'hard') renderHard(fresh, ctx); else if (mode === 'gdt') renderGdt(fresh, ctx); else if (mode === 'bearing') renderBearing(fresh, ctx); else if (mode === 'vessel') renderVessel(fresh, ctx); else if (mode === 'heat') renderHeat(fresh, ctx); else if (mode === 'weld') renderWeld(fresh, ctx); else if (mode === 'fea') renderFea(fresh, ctx); else if (mode === 'pressfit') renderPressfit(fresh, ctx); else if (mode === 'spc') renderSpc(fresh, ctx); else if (mode === 'fourbar') renderFourbar(fresh, ctx); else if (mode === 'fmea') renderFmea(fresh, ctx); else if (mode === 'expand') renderExpand(fresh, ctx); else if (mode === 'galv') renderGalv(fresh, ctx); else if (mode === 'gauge') renderGauge(fresh, ctx); else if (mode === 'cam') renderCam(fresh, ctx); else if (mode === 'cool') renderCool(fresh, ctx); else if (mode === 'hx') renderHx(fresh, ctx); else if (mode === 'hertz') renderHertz(fresh, ctx); else if (mode === 'belt') renderBelt(fresh, ctx); else if (mode === 'clutch') renderClutch(fresh, ctx); else if (mode === 'brayton') renderBrayton(fresh, ctx); else if (mode === 'twist') renderTwist(fresh, ctx); else if (mode === 'curved') renderCurved(fresh, ctx); else if (mode === 'fly') renderFly(fresh, ctx); else if (mode === 'secant') renderSecant(fresh, ctx); else if (mode === 'otto') renderOtto(fresh, ctx); else if (mode === 'screw') renderScrew(fresh, ctx); else if (mode === 'impact') renderImpact(fresh, ctx); else if (mode === 'snap') renderSnapfit(fresh, ctx); else if (mode === 'key') renderKey(fresh, ctx); else if (mode === 'whirl') renderWhirl(fresh, ctx); else if (mode === 'sheet') renderSheet(fresh, ctx); else if (mode === 'mold') renderMolding(fresh, ctx); else if (mode === 'glue') renderGlue(fresh, ctx); else if (mode === 'hcyl') renderCylinder(fresh, ctx); else if (mode === 'clevis') renderClevis(fresh, ctx); else if (mode === 'bgroup') renderBgroup(fresh, ctx); else if (mode === 'crack') renderCrack(fresh, ctx); else if (mode === 'inertia') renderInertia(fresh, ctx); else if (mode === 'plate') renderPlate(fresh, ctx); else if (mode === 'modes') renderModes(fresh, ctx); else if (mode === 'dew') renderDew(fresh, ctx); else if (mode === 'circ') renderCircuit(fresh, ctx); else if (mode === 'ac') renderAC(fresh, ctx); else if (mode === 'trans') renderTrans(fresh, ctx); else if (mode === 'xfmr') renderXfmr(fresh, ctx); else if (mode === 'three') render3ph(fresh, ctx); else if (mode === 'home') renderHome(fresh, ctx); else if (mode === 'wiring') renderWiring(fresh, ctx); else if (mode === 'faults') renderFaults(fresh, ctx); else if (mode === 'motors') renderMotors(fresh, ctx); else if (mode === 'pump') renderPump(fresh, ctx); else if (mode === 'appl') renderAppliances(fresh, ctx); else if (mode === 'pid') renderPid(fresh, ctx); else if (LABS[mode]) LABS[mode].render(fresh, ctx); else renderBeams(fresh, ctx);
     const getScene = { beam: () => sc && { ...sc, sel: null }, pulley: pulleyScene, truss: trussScene, fluid: fluidScene, vib: vibScene }[mode];
@@ -424,30 +427,28 @@ export function renderPlayground(page, ctx) {
     try { localStorage.setItem(`${MODE_KEY}-${catOf(mode).id}`, mode); localStorage.setItem(MODE_KEY, mode); } catch (e) { /* ignore */ }
     show(); window.scrollTo(0, 0);
   });
-  const cats = page.querySelector('.pg-cats');
-  if (cats) cats.onclick = (ev) => {
-    const b = ev.target.closest('[data-cat]'); if (!b || b.dataset.cat === catOf(mode).id) return;
-    const c = CATS.find((q) => q.id === b.dataset.cat); let last = null; try { last = localStorage.getItem(`${MODE_KEY}-${c.id}`); } catch (e) { /* ignore */ }
-    mode = c.modes.some(([id]) => id === last) ? last : c.modes[0][0]; try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* ignore */ }
+  // the picker panel: categories preview their tools; picking a tool switches and closes the panel
+  const cur = page.querySelector('.pg-current'), panel = page.querySelector('.pg-panel'), cats = page.querySelector('.pg-cats'), hiveEl = page.querySelector('.pg-hive');
+  let shownCat = catOf(mode).id;
+  const fillPanel = () => {
+    cats.innerHTML = catCards(shownCat); hiveEl.innerHTML = hive(shownCat, mode);
+    requestAnimationFrame(() => { const el = cats.querySelector('[aria-pressed="true"]'); if (el) cats.scrollLeft = el.offsetLeft - (cats.clientWidth - el.clientWidth) / 2; });
+  };
+  function setPanel(open) {
+    panel.hidden = !open; cur.setAttribute('aria-expanded', String(open)); root.classList.toggle('pg-picking', open);
+    if (open) { shownCat = catOf(mode).id; fillPanel(); }
+  }
+  cur.onclick = () => setPanel(panel.hidden);
+  cats.onclick = (ev) => { const b = ev.target.closest('[data-cat]'); if (!b) return; shownCat = b.dataset.cat; fillPanel(); };
+  hiveEl.onclick = (ev) => {
+    const b = ev.target.closest('[data-mode]'); if (!b) return;
+    if (b.dataset.mode === mode) { setPanel(false); return; }
+    mode = b.dataset.mode; try { localStorage.setItem(`${MODE_KEY}-${catOf(mode).id}`, mode); } catch (e) { /* ignore */ } try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* ignore */ }
     show(); window.scrollTo(0, 0);
   };
-  // search across every category: the tool row shows the matches until one is picked
-  const find = page.querySelector('.pg-find');
-  find.addEventListener('input', () => {
-    // Hebrew final letters (ץ, ם, ן, ך, ף) match their regular forms, so "קפיץ" finds "קפיצים"
-    const norm = (x) => x.toLowerCase().replace(/[ךםןףץ]/g, (ch) => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' })[ch]);
-    const qv = norm(find.value.trim()), mb = page.querySelector('.pg-modes');
-    if (!qv) { mb.innerHTML = modeButtons(mode); mb.dataset.n = String(catOf(mode).modes.length); return; }
-    const hits = CATS.flatMap((c) => c.modes.filter(([id, label]) => norm(`${label} ${c.name} ${id}`).includes(qv)).map(([id, label]) => [id, label, c.name]));
-    mb.dataset.n = String(Math.max(5, hits.length));
-    mb.innerHTML = hits.length ? hits.map(([id, label, cn]) => `<button class="pg-mode" data-mode="${id}" aria-pressed="${id === mode}" title="${cn}">${label}</button>`).join('') : '<span class="small muted" style="padding:10px">לא נמצא כלי. נסה מילה אחרת.</span>';
-  });
-  page.querySelector('.pg-modes').onclick = (ev) => {
-    const b = ev.target.closest('[data-mode]'); if (!b || b.dataset.mode === mode) return;
-    mode = b.dataset.mode; try { localStorage.setItem(`${MODE_KEY}-${catOf(mode).id}`, mode); } catch (e) { /* ignore */ } try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* ignore */ }
-    find.value = ''; find.blur(); show(); window.scrollTo(0, 0);
-  };
   show();
+  let seen = true; try { seen = !!localStorage.getItem(MODE_KEY); } catch (e) { /* ignore */ }
+  if (!seen) setPanel(true);
 }
 
 function renderBeams(view, { toast }) {
