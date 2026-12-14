@@ -88,6 +88,8 @@ export function prepChecks(check, near, katex) {
   check('am-metrics: Cp = 4/2.4 = 1.67, Cpk = 1.33', near(cp(22, 18, 0.4), 1.667, 1e-3) && near(cpk(22, 18, 20.4, 0.4), 1.333, 1e-3));
   check('am-metrics: P/T = 6·0.033/2 ≈ 0.1', near(6 * 0.033 / 2, 0.1, 0.02));
   check('am-control: P = 5 N/mm × 2 mm = 10 N', 5 * 2 === 10);
+  check('am-cleanroom: 12-bit ADC over 10 V → 2.44 mV (8 bit 39 mV, 14 bit 0.61 mV)', near(10 / 4096 * 1000, 2.44, 0.002) && near(10 / 256 * 1000, 39, 0.002) && near(10 / 16384 * 1000, 0.61, 0.002));
+  check('am-drill: 20 questions × 30 s = 10 min; Al 300 mm 1 K = 6.9 µm', 20 * 30 === 600 && near(23e-6 * 300e3, 6.9, 1e-9));
   check('prep: ζ = 0.7 gives about 5% overshoot (quoted in the control lesson)', near(overshootPct(0.7), 4.6, 0.01));
   check('prep: ts = 4/(ζωn) helper', near(settling2(0.5, 20), 0.4, 1e-12));
 

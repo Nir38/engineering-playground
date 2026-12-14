@@ -10,7 +10,7 @@ import { review, dueIds, parseAnswer, isCorrect, sanitizeState, spread, DAILY_LI
 import { tracks } from '../data/prep/index.js';
 import { playSets } from '../data/playtrivia.js';
 
-const APP_VERSION = '3.71.0';
+const APP_VERSION = '3.72.0';
 const DOMAINS = allDomains();
 const READY = DOMAINS.filter((d) => !d.soon);
 const SUB = {}; // subtopicId -> { sub, domain }
