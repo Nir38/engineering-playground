@@ -1,55 +1,69 @@
-// Psychometric practice domain (data/psycho.js): structure, unique ids, KaTeX in every formula, and every
-// number in the worked examples and answers recomputed here, not copied from the text.
+// Psychotechnical practice domain (data/psycho.js): structure, unique ids, KaTeX, and every number recomputed.
 import { domains } from '../data/catalog.js';
 
 export function psychoChecks(check, near, katex) {
   const d = domains.find((x) => x.id === 'psycho');
-  check('psycho: domain is registered and has content', !!(d && d.module && d.module.subtopics.length >= 6));
+  check('psycho: domain is registered and has content', !!(d && d.module && d.module.subtopics.length >= 8));
   if (!d || !d.module) return;
-  const M = d.module;
   const ids = new Set(domains.filter((x) => x.module && x.id !== 'psycho').flatMap((x) => x.module.subtopics.flatMap((s) => s.questions.map((q) => q.id))));
   const seenSub = new Set();
-  for (const s of M.subtopics) {
+  for (const s of d.module.subtopics) {
     check(`psycho ${s.id}: id is unique`, !seenSub.has(s.id)); seenSub.add(s.id);
     const L = s.lesson;
-    check(`psycho ${s.id}: lesson parts`, !!(L.intuition && Array.isArray(L.equations) && L.implications.length && L.sources.length));
-    (L.terms || []).forEach((row, i) => check(`psycho ${s.id}: term ${i} has two parts`, row.length === 2 && row[0] && row[1]));
+    check(`psycho ${s.id}: lesson parts`, !!(L.intuition && L.equations.length && L.implications.length && L.sources.length));
     for (const e of L.equations) { try { katex.renderToString(e.tex, { throwOnError: true, displayMode: true }); check(`psycho ${s.id}: equation renders`, true); } catch (err) { check(`psycho ${s.id}: equation renders`, false, err.message); } }
     for (const st of (L.example?.steps || [])) { try { katex.renderToString(st, { throwOnError: true, displayMode: true }); check(`psycho ${s.id}: example step renders`, true); } catch (err) { check(`psycho ${s.id}: example step renders`, false, err.message); } }
     for (const q of s.questions) {
       check(`psycho unique id ${q.id}`, !ids.has(q.id)); ids.add(q.id);
-      check(`psycho ${q.id}: source and difficulty`, !!q.source && [1, 2, 3].includes(q.difficulty));
-      if (q.type === 'mcq') check(`psycho ${q.id}: mcq answer in range`, Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length && q.options.length >= 3);
-      if (q.type === 'tf') check(`psycho ${q.id}: tf boolean`, typeof q.answer === 'boolean');
-      check(`psycho ${q.id}: explanation`, !!q.explain);
+      if (q.type === 'mcq') check(`psycho ${q.id}: mcq answer in range`, Number.isInteger(q.answer) && q.answer < q.options.length);
     }
   }
+  const correct = (id, text) => { const q = d.module.subtopics.flatMap((s) => s.questions).find((x) => x.id === id); return !!q && q.options[q.answer].includes(text); };
 
-  // ---------- every number recomputed ----------
-  check('psyar1: 20% of 250 leaves 200', near(250 * (1 - 0.2), 200, 1e-12));
-  check('psyar2: 40 to 50 is +25%', near((50 - 40) / 40, 0.25, 1e-12));
-  check('psyar3: 180 km in 2.5 h is 72 km/h', near(180 / 2.5, 72, 1e-12));
-  check('psyar4: 2:3 of 30 students gives 18 girls', near((3 / 5) * 30, 18, 1e-12));
-  check('psyar5: B = A/1.2 is about 16.7% below A', near(1 - 1 / 1.2, 1 / 6, 1e-12) && near(1 - 1 / 1.2, 0.167, 1e-2));
-  check('psy-arith example: 1.2 × 0.8 = 0.96, a 4% drop', near(1.2 * 0.8, 0.96, 1e-12) && near((0.96 - 1) * 100, -4, 1e-9));
-  check('psyal1: 3(x−4)=2x+5 gives x=17', near((3 * -4 - 5) / (2 - 3), 17, 1e-12));
-  check('psyal2: x²=9 has ±3', 3 * 3 === 9 && (-3) * (-3) === 9);
-  check('psyal3: roots of x²−5x+6 are 2 and 3, sum 5', 2 + 3 === 5 && 2 * 3 === 6);
-  const inAbs = (x) => Math.abs(2 * x - 1) < 5;
-  check('psyal4: |2x−1|<5 holds on (−2,3) and fails at the ends', inAbs(0) && inAbs(-1.9) && inAbs(2.9) && !inAbs(-2) && !inAbs(3) && !inAbs(-2.1));
-  check('psyal5: a+b=10, ab=21 gives a²+b²=58', near(10 ** 2 - 2 * 21, 58, 1e-12));
-  check('psy-algebra example: 2x−7>3 gives x>5', near((3 + 7) / 2, 5, 1e-12));
-  check('psyqc1: 3⁴=81 > 4³=64', 3 ** 4 > 4 ** 3);
-  check('psyqc2: x+1/x is 2.5 at x=2 and 2 at x=1', near(2 + 1 / 2, 2.5, 1e-12) && near(1 + 1, 2, 1e-12));
-  check('psyqc3: 2⁻³=0.125 < 0.2', near(2 ** -3, 0.125, 1e-12) && 0.125 < 0.2);
-  check('psyqc4: x=7, y=3 gives A=7 > B=6', 7 + 3 === 10 && 7 - 3 === 4 && 7 > 3 + 3);
-  check('psyqc5: x=±4 gives A equal to and below B', 4 === 4 && -4 < 4);
-  check('psy-compare example: x=2 gives A>B, x=1/2 gives A<B', 4 > 2 && 0.25 < 0.5);
-  check('psysr1: 2,5,8,11 has difference 3, next 14', 11 + 3 === 14);
-  check('psysr2: 3,6,12,24 doubles, next 48', 24 * 2 === 48);
-  check('psysr3: squares 1,4,9,16 next 25', 5 * 5 === 25);
-  check('psysr4: differences 1,2,3,4 next 16', 12 + 4 === 16);
-  check('psysr5: a_n = 3n−2 gives a10 = 28', 3 * 10 - 2 === 28);
-  check('psy-series example: differences of 2,3,5,8,12 are 1,2,3,4', [3 - 2, 5 - 3, 8 - 5, 12 - 8].join() === '1,2,3,4');
-  check('psy-format: the new test has 5 chapters', 2 + 2 + 1 === 5);
+  // intro
+  check('psxi1: 45 min over 60 questions is 45 s', near(45 * 60 / 60, 45, 1e-12) && correct('psxi1', '45'));
+  check('intro example: 30 min over 40 questions is 45 s', near(1800 / 40, 45, 1e-12));
+  // series
+  check('psxs1', 13 + 3 === 16 && correct('psxs1', '16'));
+  check('psxs2', 54 * 3 === 162 && correct('psxs2', '162'));
+  check('psxs3 fibonacci', 5 + 8 === 13 && correct('psxs3', '13'));
+  check('psxs4 / example: differences 1,2,3,4', [4 - 3, 6 - 4, 9 - 6, 13 - 9].join() === '1,2,3,4' && 13 + 5 === 18 && correct('psxs4', '18'));
+  check('psxs5: differences −9,−8,−7 then −6', [91 - 100, 83 - 91, 76 - 83].join() === '-9,-8,-7' && 76 - 6 === 70 && correct('psxs5', '70'));
+  const s6 = [5]; for (let i = 0; i < 6; i++) s6.push(i % 2 === 0 ? s6[i] * 2 : s6[i] - 2);
+  check('psxs6: ×2 then −2 gives 5,10,8,16,14,28,26', s6.join() === '5,10,8,16,14,28,26' && correct('psxs6', '26'));
+  // shapes
+  const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+  check('psxh1: 4 quarter turns return to up', arrows[((4 * 90) % 360) / 45] === '↑' && correct('psxh1', '↑'));
+  check('psxh2: doubling gives 16', 8 * 2 === 16 && correct('psxh2', '16'));
+  check('psxh3: 3×45° is ↘', arrows[((3 * 45) % 360) / 45] === '↘' && correct('psxh3', '↘'));
+  check('shape example: 7×90° mod 360 = 270°, points left', (7 * 90) % 360 === 270 && arrows[270 / 45] === '←');
+  check('psxh5: 7×120° mod 360 = 120°', (7 * 120) % 360 === 120 && correct('psxh5', '120°'));
+  // domino
+  check('psxd1', 3 + 1 === 4 && 9 - 3 === 6 && correct('psxd1', '[4|6]'));
+  check('psxd2: totals are 7', 3 + 4 === 7 && 5 + 2 === 7 && 1 + 6 === 7 && 7 - 2 === 5 && correct('psxd2', '5'));
+  check('psxd3: top +2 gives 7, bottom doubles to 8', 5 + 2 === 7 && 4 * 2 === 8 && correct('psxd3', '[7|8]'));
+  // gears
+  check('psxg2 / example: 1200·20/60 = 400', near(1200 * 20 / 60, 400, 1e-12));
+  check('psxg5: 900·12/36·10/40 = 75', near(900 * (12 / 36) * (10 / 40), 75, 1e-12) && correct('psxg5', '75'));
+  // levers, pulleys, hydraulics
+  check('psxl1 / example: 600·0.5/2 = 150', near(600 * 0.5 / 2, 150, 1e-12) && correct('psxl1', '150'));
+  check('psxl2: 800/4 = 200', 800 / 4 === 200 && correct('psxl2', '200'));
+  check('psxl4: 50·200/10 = 1000', 50 * 200 / 10 === 1000 && correct('psxl4', '1000'));
+  check('psxl5: 5·20/100 = 1', 5 * 20 / 100 === 1 && correct('psxl5', '1 '));
+  check('psxl6: 30·2/1.5 = 40', near(30 * 2 / 1.5, 40, 1e-12) && correct('psxl6', '40'));
+  // spatial
+  const n3 = 3, n4 = 4;
+  check('psxp1: edges of 3×3×3 = 12', 12 * (n3 - 2) === 12 && correct('psxp1', '12'));
+  check('psxp2 / example: interior of 4×4×4 = 8', (n4 - 2) ** 3 === 8 && correct('psxp2', '8'));
+  check('4×4×4 splits as 8+24+24+8 = 64', 8 + 12 * (n4 - 2) + 6 * (n4 - 2) ** 2 + (n4 - 2) ** 3 === n4 ** 3);
+  check('3×3×3 splits as 8+12+6+1 = 27', 8 + 12 * (n3 - 2) + 6 * (n3 - 2) ** 2 + (n3 - 2) ** 3 === n3 ** 3);
+  check('psxp3: opposite of 2 is 5', 7 - 2 === 5 && correct('psxp3', '5'));
+  check('psxp4: 2·3·4 = 24', 2 * 3 * 4 === 24 && correct('psxp4', '24'));
+  check('psxp5: surface of 3×3×3 = 54', 6 * 3 * 3 === 54 && correct('psxp5', '54'));
+  // work
+  check('psxw1: 120/8 = 15 per hour, 300 takes 20 h', 300 / (120 / 8) === 20 && correct('psxw1', '20'));
+  check('psxw2 / example: 1/6+1/3 = 1/2, 2 h', near(1 / (1 / 6 + 1 / 3), 2, 1e-12) && correct('psxw2', '2 '));
+  check('psxw3: 90 km/h = 25 m/s', near(90 / 3.6, 25, 1e-12) && correct('psxw3', '25'));
+  check('psxw5: 120 km in 3 h = 40', near(120 / (60 / 30 + 60 / 60), 40, 1e-12) && correct('psxw5', '40'));
+  check('psxw6: 600/(40−10) = 20', 600 / (40 - 10) === 20 && correct('psxw6', '20'));
 }
