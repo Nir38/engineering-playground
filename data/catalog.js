@@ -15,6 +15,7 @@ import cad from './cad.js';
 import control from './control.js';
 import optics from './optics.js';
 import semi from './semi.js';
+import psycho from './psycho.js';
 
 export const domains = [
   { id: 'strength', module: strength },
@@ -31,6 +32,7 @@ export const domains = [
   { id: 'control', module: control },
   { id: 'optics', module: optics },
   { id: 'semi', module: semi },
+  { id: 'psycho', module: psycho },
 ];
 
 export function allDomains() {
